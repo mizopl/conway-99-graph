@@ -24,60 +24,26 @@ def eq_bits_42(x, req):
         return popcnt64(x) == req
 
 
+@njit(inline="always")
+def has_1bit(x):
+    return x != np.uint64(0) and (x & (x - np.uint64(1))) == np.uint64(0)
+
+
+@njit(inline="always")
+def has_2bits(x):
+    t = x & (x - np.uint64(1))
+    return t != np.uint64(0) and (t & (t - np.uint64(1))) == np.uint64(0)
+
+
 @njit
-def solve_8dom_after_y(
-    col_u1_3, col_u2_3,
-    X0_3, nx0_3, X1_3, nx1_3, X2_3, nx2_3, X3_3, nx3_3,
-    X4_3, nx4_3, X5_3, nx5_3, X6_3, nx6_3, X7_3, nx7_3,
+def backtrack_8dom_soa(
+    col_u1_3, col_u2_3, av1, av2,
+    cand_rx, cand_rgx, cand_rox,
+    ar_rx, arena, dom_v, dom_start, dom_cnt, j_ord,
+    cur_choice, u1_stack, u2_stack, pu_stack,
     Gp8, KW8, ALL60
 ):
     z64 = np.uint64(0)
-    tot = nx0_3 + nx1_3 + nx2_3 + nx3_3 + nx4_3 + nx5_3 + nx6_3 + nx7_3
-    cands = np.empty((tot, 3), dtype=np.uint64)
-    arena = np.empty((8, tot), dtype=np.int32)
-    dom_v = np.empty((8, 8), dtype=np.int32)
-    dom_start = np.empty((8, 8), dtype=np.int32)
-    dom_cnt = np.empty((8, 8), dtype=np.int32)
-
-    ptr = 0
-    av1 = z64
-    av2 = z64
-
-    for d_idx in range(8):
-        ns_st = ptr
-        d_or = z64
-        if d_idx == 0:
-            src, n_s = X0_3, nx0_3
-        elif d_idx == 1:
-            src, n_s = X1_3, nx1_3
-        elif d_idx == 2:
-            src, n_s = X2_3, nx2_3
-        elif d_idx == 3:
-            src, n_s = X3_3, nx3_3
-        elif d_idx == 4:
-            src, n_s = X4_3, nx4_3
-        elif d_idx == 5:
-            src, n_s = X5_3, nx5_3
-        elif d_idx == 6:
-            src, n_s = X6_3, nx6_3
-        else:
-            src, n_s = X7_3, nx7_3
-
-        for k in range(n_s):
-            rx = src[k, 0]
-            cands[ptr, 0] = rx
-            cands[ptr, 1] = src[k, 1]
-            cands[ptr, 2] = src[k, 2]
-            arena[0, ptr] = ptr
-            ptr += 1
-            d_or |= rx
-
-        av2 |= av1 & d_or
-        av1 |= d_or
-        dom_v[0, d_idx] = d_idx
-        dom_start[0, d_idx] = ns_st
-        dom_cnt[0, d_idx] = n_s
-
     if ((col_u2_3 | (col_u1_3 & av1) | av2) & ALL60) != ALL60 or ((col_u1_3 | av1) & ALL60) != ALL60:
         return 0, 0
 
@@ -92,10 +58,16 @@ def solve_8dom_after_y(
         dom_v[0, 0], dom_start[0, 0], dom_cnt[0, 0] = dom_v[0, bj], dom_start[0, bj], dom_cnt[0, bj]
         dom_v[0, bj], dom_start[0, bj], dom_cnt[0, bj] = tv, ts, tc
 
-    cur_choice = np.empty(8, dtype=np.int32)
-    u1_stack = np.empty(8, dtype=np.uint64)
-    u2_stack = np.empty(8, dtype=np.uint64)
-    pu_stack = np.empty(8, dtype=np.uint64)
+    for jj in range(7):
+        j_ord[0, jj] = jj + 1
+    for a in range(1, 7):
+        key_j = j_ord[0, a]
+        key_c = dom_cnt[0, key_j]
+        b = a - 1
+        while b >= 0 and dom_cnt[0, j_ord[0, b]] > key_c:
+            j_ord[0, b + 1] = j_ord[0, b]
+            b -= 1
+        j_ord[0, b + 1] = key_j
 
     depth = 0
     cur_choice[0] = 0
@@ -112,9 +84,11 @@ def solve_8dom_after_y(
             depth -= 1
             continue
         cur_choice[depth] = c_idx + 1
-        cand_k = arena[depth, dom_start[depth, 0] + c_idx]
-        cxm = cands[cand_k, 0]
-        cpm = cands[cand_k, 2]
+        pos_k = dom_start[depth, 0] + c_idx
+        cxm = ar_rx[depth, pos_k]
+        cand_k = arena[depth, pos_k]
+        cgm = cand_rgx[cand_k]
+        cpm = cand_rox[cand_k]
         nu2 = u2_stack[depth] | (u1_stack[depth] & cxm)
         nu1 = u1_stack[depth] | cxm
         npu = pu_stack[depth] | cpm
@@ -128,11 +102,12 @@ def solve_8dom_after_y(
         nxt_d = depth + 1
         n_rest = n_doms - 1
         n_ptr = 0
-        av1 = z64
-        av2 = z64
+        av1_sub = z64
+        av2_sub = z64
         sub_ok = True
 
-        for j in range(1, n_doms):
+        for jj in range(n_rest):
+            j = j_ord[depth, jj]
             v_nxt = dom_v[depth, j]
             gp_req = Gp8[v_cur, v_nxt]
             kw_req = KW8[v_cur, v_nxt]
@@ -140,39 +115,89 @@ def solve_8dom_after_y(
             en = st + dom_cnt[depth, j]
             ns_st = n_ptr
             d_or = z64
+            forb_x = nu2 | (cxm if gp_req == 0 else z64) | (cgm if kw_req == 0 else z64)
+
             if gp_req == 0:
-                forb_x = nu2 | cxm
-                for p_i in range(st, en):
-                    rk = arena[depth, p_i]
-                    rxm = cands[rk, 0]
-                    if (rxm & forb_x) != z64 or (cands[rk, 2] & npu) != z64:
-                        continue
-                    if eq_bits_42(cxm & cands[rk, 1], kw_req):
-                        arena[nxt_d, n_ptr] = rk
-                        n_ptr += 1
-                        d_or |= rxm
+                if kw_req == 0:
+                    for p_i in range(st, en):
+                        rxm = ar_rx[depth, p_i]
+                        if (rxm & forb_x) != z64:
+                            continue
+                        rk = arena[depth, p_i]
+                        if (cand_rox[rk] & npu) == z64:
+                            ar_rx[nxt_d, n_ptr] = rxm
+                            arena[nxt_d, n_ptr] = rk
+                            n_ptr += 1
+                            d_or |= rxm
+                elif kw_req == 1:
+                    for p_i in range(st, en):
+                        rxm = ar_rx[depth, p_i]
+                        if (rxm & forb_x) != z64 or not has_1bit(cgm & rxm):
+                            continue
+                        rk = arena[depth, p_i]
+                        if (cand_rox[rk] & npu) == z64:
+                            ar_rx[nxt_d, n_ptr] = rxm
+                            arena[nxt_d, n_ptr] = rk
+                            n_ptr += 1
+                            d_or |= rxm
+                else:
+                    for p_i in range(st, en):
+                        rxm = ar_rx[depth, p_i]
+                        if (rxm & forb_x) != z64 or not has_2bits(cgm & rxm):
+                            continue
+                        rk = arena[depth, p_i]
+                        if (cand_rox[rk] & npu) == z64:
+                            ar_rx[nxt_d, n_ptr] = rxm
+                            arena[nxt_d, n_ptr] = rk
+                            n_ptr += 1
+                            d_or |= rxm
             else:
-                for p_i in range(st, en):
-                    rk = arena[depth, p_i]
-                    rxm = cands[rk, 0]
-                    if (rxm & nu2) != z64 or (cands[rk, 2] & npu) != z64:
-                        continue
-                    if eq_bits_42(cxm & rxm, gp_req) and eq_bits_42(cxm & cands[rk, 1], kw_req):
-                        arena[nxt_d, n_ptr] = rk
-                        n_ptr += 1
-                        d_or |= rxm
+                if kw_req == 0:
+                    for p_i in range(st, en):
+                        rxm = ar_rx[depth, p_i]
+                        if (rxm & forb_x) != z64 or not has_1bit(cxm & rxm):
+                            continue
+                        rk = arena[depth, p_i]
+                        if (cand_rox[rk] & npu) == z64:
+                            ar_rx[nxt_d, n_ptr] = rxm
+                            arena[nxt_d, n_ptr] = rk
+                            n_ptr += 1
+                            d_or |= rxm
+                elif kw_req == 1:
+                    for p_i in range(st, en):
+                        rxm = ar_rx[depth, p_i]
+                        if (rxm & forb_x) != z64 or not has_1bit(cxm & rxm) or not has_1bit(cgm & rxm):
+                            continue
+                        rk = arena[depth, p_i]
+                        if (cand_rox[rk] & npu) == z64:
+                            ar_rx[nxt_d, n_ptr] = rxm
+                            arena[nxt_d, n_ptr] = rk
+                            n_ptr += 1
+                            d_or |= rxm
+                else:
+                    for p_i in range(st, en):
+                        rxm = ar_rx[depth, p_i]
+                        if (rxm & forb_x) != z64 or not has_1bit(cxm & rxm) or not has_2bits(cgm & rxm):
+                            continue
+                        rk = arena[depth, p_i]
+                        if (cand_rox[rk] & npu) == z64:
+                            ar_rx[nxt_d, n_ptr] = rxm
+                            arena[nxt_d, n_ptr] = rk
+                            n_ptr += 1
+                            d_or |= rxm
+
             ns_c = n_ptr - ns_st
             if ns_c == 0:
                 sub_ok = False
                 break
-            av2 |= av1 & d_or
-            av1 |= d_or
+            av2_sub |= av1_sub & d_or
+            av1_sub |= d_or
             dom_v[nxt_d, j - 1] = v_nxt
             dom_start[nxt_d, j - 1] = ns_st
             dom_cnt[nxt_d, j - 1] = ns_c
 
         if sub_ok:
-            if ((nu2 | (nu1 & av1) | av2) & ALL60) != ALL60 or ((nu1 | av1) & ALL60) != ALL60:
+            if ((nu2 | (nu1 & av1_sub) | av2_sub) & ALL60) != ALL60 or ((nu1 | av1_sub) & ALL60) != ALL60:
                 continue
             bj = 0
             bc = dom_cnt[nxt_d, 0]
@@ -184,6 +209,16 @@ def solve_8dom_after_y(
                 tv, ts, tc = dom_v[nxt_d, 0], dom_start[nxt_d, 0], dom_cnt[nxt_d, 0]
                 dom_v[nxt_d, 0], dom_start[nxt_d, 0], dom_cnt[nxt_d, 0] = dom_v[nxt_d, bj], dom_start[nxt_d, bj], dom_cnt[nxt_d, bj]
                 dom_v[nxt_d, bj], dom_start[nxt_d, bj], dom_cnt[nxt_d, bj] = tv, ts, tc
+            for jj in range(n_rest - 1):
+                j_ord[nxt_d, jj] = jj + 1
+            for a in range(1, n_rest - 1):
+                key_j = j_ord[nxt_d, a]
+                key_c = dom_cnt[nxt_d, key_j]
+                b = a - 1
+                while b >= 0 and dom_cnt[nxt_d, j_ord[nxt_d, b]] > key_c:
+                    j_ord[nxt_d, b + 1] = j_ord[nxt_d, b]
+                    b -= 1
+                j_ord[nxt_d, b + 1] = key_j
             u1_stack[nxt_d] = nu1
             u2_stack[nxt_d] = nu2
             pu_stack[nxt_d] = npu
@@ -237,49 +272,55 @@ def solve_rep_114_8dom(
     for j2 in range(len(Y2)):
         if cy2_can[j2] >= min_can:
             ry = Y2[j2, 0]
-            if eq_bits_42(y0 & ry, 1) and eq_bits_42(gy0 & ry, 2):
+            if has_1bit(y0 & ry) and has_2bits(gy0 & ry):
                 c2_0[n2_0] = j2; n2_0 += 1
     if n2_0 == 0: return out
 
-    X0_0 = np.empty((65536, 3), dtype=np.uint64); nx0_0 = -1
-    X1_0 = np.empty((65536, 3), dtype=np.uint64); nx1_0 = 0
-    X2_0 = np.empty((65536, 3), dtype=np.uint64); nx2_0 = 0
-    X3_0 = np.empty((65536, 3), dtype=np.uint64); nx3_0 = 0
-    X4_0 = np.empty((65536, 3), dtype=np.uint64); nx4_0 = 0
-    X5_0 = np.empty((65536, 3), dtype=np.uint64); nx5_0 = 0
-    X6_0 = np.empty((65536, 3), dtype=np.uint64); nx6_0 = 0
-    X7_0 = np.empty((65536, 3), dtype=np.uint64); nx7_0 = 0
+    X0_0_rx = np.empty(65536, dtype=np.uint64); X0_0_go = np.empty((65536, 2), dtype=np.uint64); nx0_0 = -1
+    X1_0_rx = np.empty(65536, dtype=np.uint64); X1_0_go = np.empty((65536, 2), dtype=np.uint64); nx1_0 = 0
+    X2_0_rx = np.empty(65536, dtype=np.uint64); X2_0_go = np.empty((65536, 2), dtype=np.uint64); nx2_0 = 0
+    X3_0_rx = np.empty(65536, dtype=np.uint64); X3_0_go = np.empty((65536, 2), dtype=np.uint64); nx3_0 = 0
+    X4_0_rx = np.empty(65536, dtype=np.uint64); X4_0_go = np.empty((65536, 2), dtype=np.uint64); nx4_0 = 0
+    X5_0_rx = np.empty(65536, dtype=np.uint64); X5_0_go = np.empty((65536, 2), dtype=np.uint64); nx5_0 = 0
+    X6_0_rx = np.empty(65536, dtype=np.uint64); X6_0_go = np.empty((65536, 2), dtype=np.uint64); nx6_0 = 0
+    X7_0_rx = np.empty(65536, dtype=np.uint64); X7_0_go = np.empty((65536, 2), dtype=np.uint64); nx7_0 = 0
 
-    X0_1 = np.empty((24576, 3), dtype=np.uint64)
-    X1_1 = np.empty((24576, 3), dtype=np.uint64)
-    X2_1 = np.empty((24576, 3), dtype=np.uint64)
-    X3_1 = np.empty((24576, 3), dtype=np.uint64)
-    X4_1 = np.empty((24576, 3), dtype=np.uint64)
-    X5_1 = np.empty((24576, 3), dtype=np.uint64)
-    X6_1 = np.empty((24576, 3), dtype=np.uint64)
-    X7_1 = np.empty((24576, 3), dtype=np.uint64)
+    X0_1_rx = np.empty(24576, dtype=np.uint64); X0_1_go = np.empty((24576, 2), dtype=np.uint64)
+    X1_1_rx = np.empty(24576, dtype=np.uint64); X1_1_go = np.empty((24576, 2), dtype=np.uint64)
+    X2_1_rx = np.empty(24576, dtype=np.uint64); X2_1_go = np.empty((24576, 2), dtype=np.uint64)
+    X3_1_rx = np.empty(24576, dtype=np.uint64); X3_1_go = np.empty((24576, 2), dtype=np.uint64)
+    X4_1_rx = np.empty(24576, dtype=np.uint64); X4_1_go = np.empty((24576, 2), dtype=np.uint64)
+    X5_1_rx = np.empty(24576, dtype=np.uint64); X5_1_go = np.empty((24576, 2), dtype=np.uint64)
+    X6_1_rx = np.empty(24576, dtype=np.uint64); X6_1_go = np.empty((24576, 2), dtype=np.uint64)
+    X7_1_rx = np.empty(24576, dtype=np.uint64); X7_1_go = np.empty((24576, 2), dtype=np.uint64)
 
-    X0_2 = np.empty((6144, 3), dtype=np.uint64)
-    X1_2 = np.empty((6144, 3), dtype=np.uint64)
-    X2_2 = np.empty((6144, 3), dtype=np.uint64)
-    X3_2 = np.empty((6144, 3), dtype=np.uint64)
-    X4_2 = np.empty((6144, 3), dtype=np.uint64)
-    X5_2 = np.empty((6144, 3), dtype=np.uint64)
-    X6_2 = np.empty((6144, 3), dtype=np.uint64)
-    X7_2 = np.empty((6144, 3), dtype=np.uint64)
+    X0_2_rx = np.empty(6144, dtype=np.uint64); X0_2_go = np.empty((6144, 2), dtype=np.uint64)
+    X1_2_rx = np.empty(6144, dtype=np.uint64); X1_2_go = np.empty((6144, 2), dtype=np.uint64)
+    X2_2_rx = np.empty(6144, dtype=np.uint64); X2_2_go = np.empty((6144, 2), dtype=np.uint64)
+    X3_2_rx = np.empty(6144, dtype=np.uint64); X3_2_go = np.empty((6144, 2), dtype=np.uint64)
+    X4_2_rx = np.empty(6144, dtype=np.uint64); X4_2_go = np.empty((6144, 2), dtype=np.uint64)
+    X5_2_rx = np.empty(6144, dtype=np.uint64); X5_2_go = np.empty((6144, 2), dtype=np.uint64)
+    X6_2_rx = np.empty(6144, dtype=np.uint64); X6_2_go = np.empty((6144, 2), dtype=np.uint64)
+    X7_2_rx = np.empty(6144, dtype=np.uint64); X7_2_go = np.empty((6144, 2), dtype=np.uint64)
 
-    X0_3 = np.empty((2048, 3), dtype=np.uint64)
-    X1_3 = np.empty((2048, 3), dtype=np.uint64)
-    X2_3 = np.empty((2048, 3), dtype=np.uint64)
-    X3_3 = np.empty((2048, 3), dtype=np.uint64)
-    X4_3 = np.empty((2048, 3), dtype=np.uint64)
-    X5_3 = np.empty((2048, 3), dtype=np.uint64)
-    X6_3 = np.empty((2048, 3), dtype=np.uint64)
-    X7_3 = np.empty((2048, 3), dtype=np.uint64)
+    cand_rx = np.empty(8256, dtype=np.uint64)
+    cand_rgx = np.empty(8256, dtype=np.uint64)
+    cand_rox = np.empty(8256, dtype=np.uint64)
+    ar_rx = np.empty((8, 8256), dtype=np.uint64)
+    arena = np.empty((8, 8256), dtype=np.int32)
+    dom_v = np.empty((8, 8), dtype=np.int32)
+    dom_start = np.empty((8, 8), dtype=np.int32)
+    dom_cnt = np.empty((8, 8), dtype=np.int32)
+    j_ord = np.empty((8, 8), dtype=np.int32)
+    cur_choice = np.empty(8, dtype=np.int32)
+    u1_stack = np.empty(8, dtype=np.uint64)
+    u2_stack = np.empty(8, dtype=np.uint64)
+    pu_stack = np.empty(8, dtype=np.uint64)
 
     c2_1 = np.empty(n2_0 + 1, dtype=np.int32)
     in_c2_1 = np.zeros(len(Y2), dtype=np.uint8)
     stab01_idx = np.empty(n_g01 + 1, dtype=np.int32)
+    py2_cache = np.empty(n_g01 + 1, dtype=np.uint64)
     loc_b1 = 0; loc_nodes = 0; loc_sols = 0
 
     for idx1 in range(n1_0):
@@ -293,7 +334,7 @@ def solve_rep_114_8dom(
         n2_1 = 0
         for k2 in range(n2_0):
             i2 = c2_0[k2]; ry = Y2[i2, 0]
-            if eq_bits_42(y1 & ry, 1) and eq_bits_42(gy1 & ry, 2):
+            if has_1bit(y1 & ry) and has_2bits(gy1 & ry):
                 in_c2_1[i2] = 1; c2_1[n2_1] = i2; n2_1 += 1
         if n2_1 == 0: continue
         nx0_1 = -1
@@ -303,8 +344,10 @@ def solve_rep_114_8dom(
             if n_stab01 > 0:
                 is_rep2 = True
                 for s_i in range(n_stab01):
-                    if apply_lut(y2, luts_g01[stab01_idx[s_i]]) < y2:
+                    py2_val = apply_lut(y2, luts_g01[stab01_idx[s_i]])
+                    if py2_val < y2:
                         is_rep2 = False; break
+                    py2_cache[s_i] = py2_val
                 if not is_rep2: continue
             nx0_2 = -1
             col_u2_2 = col_u1_1 & y2; col_u1_2 = col_u1_1 | y2
@@ -318,7 +361,7 @@ def solve_rep_114_8dom(
                         p_lut = luts_g01[stab01_idx[s_i]]
                         py3 = apply_lut(ry3, p_lut)
                         if py3 < y2: is_rep3 = False; break
-                        py2 = apply_lut(y2, p_lut)
+                        py2 = py2_cache[s_i]
                         if py2 == y2 and py3 < ry3: is_rep3 = False; break
                         if py3 == y2 and py2 < ry3: is_rep3 = False; break
                     if not is_rep3: continue
@@ -326,157 +369,201 @@ def solve_rep_114_8dom(
                 if nx0_0 == -1:
                     nx0_0 = 0
                     for jx in range(len(X0)):
-                        rx = X0[jx,0]; rgx = X0[jx,1]; rox = X0[jx,6]
-                        if eq_bits_42(rx & y0, 1) and eq_bits_42(rgx & y0, 2):
-                            X0_0[nx0_0,0]=rx; X0_0[nx0_0,1]=rgx; X0_0[nx0_0,2]=rox; nx0_0+=1
+                        rx = X0[jx,0]
+                        if has_1bit(rx & y0) and has_2bits(rx & gy0):
+                            X0_0_rx[nx0_0]=rx; X0_0_go[nx0_0,0]=X0[jx,1]; X0_0_go[nx0_0,1]=X0[jx,6]; nx0_0+=1
                     for jx in range(len(X1)):
-                        rx = X1[jx,0]; rgx = X1[jx,1]; rox = X1[jx,6]
-                        if eq_bits_42(rx & y0, 1) and eq_bits_42(rgx & y0, 2):
-                            X1_0[nx1_0,0]=rx; X1_0[nx1_0,1]=rgx; X1_0[nx1_0,2]=rox; nx1_0+=1
+                        rx = X1[jx,0]
+                        if has_1bit(rx & y0) and has_2bits(rx & gy0):
+                            X1_0_rx[nx1_0]=rx; X1_0_go[nx1_0,0]=X1[jx,1]; X1_0_go[nx1_0,1]=X1[jx,6]; nx1_0+=1
                     for jx in range(len(X2)):
-                        rx = X2[jx,0]; rgx = X2[jx,1]; rox = X2[jx,6]
-                        if eq_bits_42(rx & y0, 1) and eq_bits_42(rgx & y0, 2):
-                            X2_0[nx2_0,0]=rx; X2_0[nx2_0,1]=rgx; X2_0[nx2_0,2]=rox; nx2_0+=1
+                        rx = X2[jx,0]
+                        if has_1bit(rx & y0) and has_2bits(rx & gy0):
+                            X2_0_rx[nx2_0]=rx; X2_0_go[nx2_0,0]=X2[jx,1]; X2_0_go[nx2_0,1]=X2[jx,6]; nx2_0+=1
                     for jx in range(len(X3)):
-                        rx = X3[jx,0]; rgx = X3[jx,1]; rox = X3[jx,6]
-                        if eq_bits_42(rx & y0, 1) and eq_bits_42(rgx & y0, 2):
-                            X3_0[nx3_0,0]=rx; X3_0[nx3_0,1]=rgx; X3_0[nx3_0,2]=rox; nx3_0+=1
+                        rx = X3[jx,0]
+                        if has_1bit(rx & y0) and has_2bits(rx & gy0):
+                            X3_0_rx[nx3_0]=rx; X3_0_go[nx3_0,0]=X3[jx,1]; X3_0_go[nx3_0,1]=X3[jx,6]; nx3_0+=1
                     for jx in range(len(X4)):
-                        rx = X4[jx,0]; rgx = X4[jx,1]; rox = X4[jx,6]
-                        if eq_bits_42(rx & y0, 1) and eq_bits_42(rgx & y0, 2):
-                            X4_0[nx4_0,0]=rx; X4_0[nx4_0,1]=rgx; X4_0[nx4_0,2]=rox; nx4_0+=1
+                        rx = X4[jx,0]
+                        if has_1bit(rx & y0) and has_2bits(rx & gy0):
+                            X4_0_rx[nx4_0]=rx; X4_0_go[nx4_0,0]=X4[jx,1]; X4_0_go[nx4_0,1]=X4[jx,6]; nx4_0+=1
                     for jx in range(len(X5)):
-                        rx = X5[jx,0]; rgx = X5[jx,1]; rox = X5[jx,6]
-                        if eq_bits_42(rx & y0, 1) and eq_bits_42(rgx & y0, 2):
-                            X5_0[nx5_0,0]=rx; X5_0[nx5_0,1]=rgx; X5_0[nx5_0,2]=rox; nx5_0+=1
+                        rx = X5[jx,0]
+                        if has_1bit(rx & y0) and has_2bits(rx & gy0):
+                            X5_0_rx[nx5_0]=rx; X5_0_go[nx5_0,0]=X5[jx,1]; X5_0_go[nx5_0,1]=X5[jx,6]; nx5_0+=1
                     for jx in range(len(X6)):
-                        rx = X6[jx,0]; rgx = X6[jx,1]; rox = X6[jx,6]
-                        if eq_bits_42(rx & y0, 1) and eq_bits_42(rgx & y0, 2):
-                            X6_0[nx6_0,0]=rx; X6_0[nx6_0,1]=rgx; X6_0[nx6_0,2]=rox; nx6_0+=1
+                        rx = X6[jx,0]
+                        if has_1bit(rx & y0) and has_2bits(rx & gy0):
+                            X6_0_rx[nx6_0]=rx; X6_0_go[nx6_0,0]=X6[jx,1]; X6_0_go[nx6_0,1]=X6[jx,6]; nx6_0+=1
                     for jx in range(len(X7)):
-                        rx = X7[jx,0]; rgx = X7[jx,1]; rox = X7[jx,6]
-                        if eq_bits_42(rx & y0, 1) and eq_bits_42(rgx & y0, 2):
-                            X7_0[nx7_0,0]=rx; X7_0[nx7_0,1]=rgx; X7_0[nx7_0,2]=rox; nx7_0+=1
+                        rx = X7[jx,0]
+                        if has_1bit(rx & y0) and has_2bits(rx & gy0):
+                            X7_0_rx[nx7_0]=rx; X7_0_go[nx7_0,0]=X7[jx,1]; X7_0_go[nx7_0,1]=X7[jx,6]; nx7_0+=1
                 if nx0_1 == -1:
                     nx0_1=0; nx1_1=0; nx2_1=0; nx3_1=0; nx4_1=0; nx5_1=0; nx6_1=0; nx7_1=0
                     for jx in range(nx0_0):
-                        rx=X0_0[jx,0]; rgx=X0_0[jx,1]; rox=X0_0[jx,2]
-                        if eq_bits_42(rx & y1, 1) and eq_bits_42(rgx & y1, 2):
-                            X0_1[nx0_1,0]=rx; X0_1[nx0_1,1]=rgx; X0_1[nx0_1,2]=rox; nx0_1+=1
+                        rx=X0_0_rx[jx]
+                        if has_1bit(rx & y1) and has_2bits(rx & gy1):
+                            X0_1_rx[nx0_1]=rx; X0_1_go[nx0_1,0]=X0_0_go[jx,0]; X0_1_go[nx0_1,1]=X0_0_go[jx,1]; nx0_1+=1
                     for jx in range(nx1_0):
-                        rx=X1_0[jx,0]; rgx=X1_0[jx,1]; rox=X1_0[jx,2]
-                        if eq_bits_42(rx & y1, 1) and eq_bits_42(rgx & y1, 2):
-                            X1_1[nx1_1,0]=rx; X1_1[nx1_1,1]=rgx; X1_1[nx1_1,2]=rox; nx1_1+=1
+                        rx=X1_0_rx[jx]
+                        if has_1bit(rx & y1) and has_2bits(rx & gy1):
+                            X1_1_rx[nx1_1]=rx; X1_1_go[nx1_1,0]=X1_0_go[jx,0]; X1_1_go[nx1_1,1]=X1_0_go[jx,1]; nx1_1+=1
                     for jx in range(nx2_0):
-                        rx=X2_0[jx,0]; rgx=X2_0[jx,1]; rox=X2_0[jx,2]
-                        if eq_bits_42(rx & y1, 1) and eq_bits_42(rgx & y1, 2):
-                            X2_1[nx2_1,0]=rx; X2_1[nx2_1,1]=rgx; X2_1[nx2_1,2]=rox; nx2_1+=1
+                        rx=X2_0_rx[jx]
+                        if has_1bit(rx & y1) and has_2bits(rx & gy1):
+                            X2_1_rx[nx2_1]=rx; X2_1_go[nx2_1,0]=X2_0_go[jx,0]; X2_1_go[nx2_1,1]=X2_0_go[jx,1]; nx2_1+=1
                     for jx in range(nx3_0):
-                        rx=X3_0[jx,0]; rgx=X3_0[jx,1]; rox=X3_0[jx,2]
-                        if eq_bits_42(rx & y1, 1) and eq_bits_42(rgx & y1, 2):
-                            X3_1[nx3_1,0]=rx; X3_1[nx3_1,1]=rgx; X3_1[nx3_1,2]=rox; nx3_1+=1
+                        rx=X3_0_rx[jx]
+                        if has_1bit(rx & y1) and has_2bits(rx & gy1):
+                            X3_1_rx[nx3_1]=rx; X3_1_go[nx3_1,0]=X3_0_go[jx,0]; X3_1_go[nx3_1,1]=X3_0_go[jx,1]; nx3_1+=1
                     for jx in range(nx4_0):
-                        rx=X4_0[jx,0]; rgx=X4_0[jx,1]; rox=X4_0[jx,2]
-                        if eq_bits_42(rx & y1, 1) and eq_bits_42(rgx & y1, 2):
-                            X4_1[nx4_1,0]=rx; X4_1[nx4_1,1]=rgx; X4_1[nx4_1,2]=rox; nx4_1+=1
+                        rx=X4_0_rx[jx]
+                        if has_1bit(rx & y1) and has_2bits(rx & gy1):
+                            X4_1_rx[nx4_1]=rx; X4_1_go[nx4_1,0]=X4_0_go[jx,0]; X4_1_go[nx4_1,1]=X4_0_go[jx,1]; nx4_1+=1
                     for jx in range(nx5_0):
-                        rx=X5_0[jx,0]; rgx=X5_0[jx,1]; rox=X5_0[jx,2]
-                        if eq_bits_42(rx & y1, 1) and eq_bits_42(rgx & y1, 2):
-                            X5_1[nx5_1,0]=rx; X5_1[nx5_1,1]=rgx; X5_1[nx5_1,2]=rox; nx5_1+=1
+                        rx=X5_0_rx[jx]
+                        if has_1bit(rx & y1) and has_2bits(rx & gy1):
+                            X5_1_rx[nx5_1]=rx; X5_1_go[nx5_1,0]=X5_0_go[jx,0]; X5_1_go[nx5_1,1]=X5_0_go[jx,1]; nx5_1+=1
                     for jx in range(nx6_0):
-                        rx=X6_0[jx,0]; rgx=X6_0[jx,1]; rox=X6_0[jx,2]
-                        if eq_bits_42(rx & y1, 1) and eq_bits_42(rgx & y1, 2):
-                            X6_1[nx6_1,0]=rx; X6_1[nx6_1,1]=rgx; X6_1[nx6_1,2]=rox; nx6_1+=1
+                        rx=X6_0_rx[jx]
+                        if has_1bit(rx & y1) and has_2bits(rx & gy1):
+                            X6_1_rx[nx6_1]=rx; X6_1_go[nx6_1,0]=X6_0_go[jx,0]; X6_1_go[nx6_1,1]=X6_0_go[jx,1]; nx6_1+=1
                     for jx in range(nx7_0):
-                        rx=X7_0[jx,0]; rgx=X7_0[jx,1]; rox=X7_0[jx,2]
-                        if eq_bits_42(rx & y1, 1) and eq_bits_42(rgx & y1, 2):
-                            X7_1[nx7_1,0]=rx; X7_1[nx7_1,1]=rgx; X7_1[nx7_1,2]=rox; nx7_1+=1
+                        rx=X7_0_rx[jx]
+                        if has_1bit(rx & y1) and has_2bits(rx & gy1):
+                            X7_1_rx[nx7_1]=rx; X7_1_go[nx7_1,0]=X7_0_go[jx,0]; X7_1_go[nx7_1,1]=X7_0_go[jx,1]; nx7_1+=1
                 if nx0_1==0 or nx1_1==0 or nx2_1==0 or nx3_1==0 or nx4_1==0 or nx5_1==0 or nx6_1==0 or nx7_1==0:
                     nx0_1 = 0; break
                 if nx0_2 == -1:
                     nx0_2=0; nx1_2=0; nx2_2=0; nx3_2=0; nx4_2=0; nx5_2=0; nx6_2=0; nx7_2=0
                     for jx in range(nx0_1):
-                        rx=X0_1[jx,0]; rgx=X0_1[jx,1]; rox=X0_1[jx,2]
-                        if (rx & col_u2_2)==z64 and eq_bits_42(rx & y2, 1) and eq_bits_42(rgx & y2, 2):
-                            X0_2[nx0_2,0]=rx; X0_2[nx0_2,1]=rgx; X0_2[nx0_2,2]=rox; nx0_2+=1
+                        rx=X0_1_rx[jx]
+                        if (rx & col_u2_2)==z64 and has_1bit(rx & y2) and has_2bits(rx & gy2):
+                            X0_2_rx[nx0_2]=rx; X0_2_go[nx0_2,0]=X0_1_go[jx,0]; X0_2_go[nx0_2,1]=X0_1_go[jx,1]; nx0_2+=1
                     for jx in range(nx1_1):
-                        rx=X1_1[jx,0]; rgx=X1_1[jx,1]; rox=X1_1[jx,2]
-                        if (rx & col_u2_2)==z64 and eq_bits_42(rx & y2, 1) and eq_bits_42(rgx & y2, 2):
-                            X1_2[nx1_2,0]=rx; X1_2[nx1_2,1]=rgx; X1_2[nx1_2,2]=rox; nx1_2+=1
+                        rx=X1_1_rx[jx]
+                        if (rx & col_u2_2)==z64 and has_1bit(rx & y2) and has_2bits(rx & gy2):
+                            X1_2_rx[nx1_2]=rx; X1_2_go[nx1_2,0]=X1_1_go[jx,0]; X1_2_go[nx1_2,1]=X1_1_go[jx,1]; nx1_2+=1
                     for jx in range(nx2_1):
-                        rx=X2_1[jx,0]; rgx=X2_1[jx,1]; rox=X2_1[jx,2]
-                        if (rx & col_u2_2)==z64 and eq_bits_42(rx & y2, 1) and eq_bits_42(rgx & y2, 2):
-                            X2_2[nx2_2,0]=rx; X2_2[nx2_2,1]=rgx; X2_2[nx2_2,2]=rox; nx2_2+=1
+                        rx=X2_1_rx[jx]
+                        if (rx & col_u2_2)==z64 and has_1bit(rx & y2) and has_2bits(rx & gy2):
+                            X2_2_rx[nx2_2]=rx; X2_2_go[nx2_2,0]=X2_1_go[jx,0]; X2_2_go[nx2_2,1]=X2_1_go[jx,1]; nx2_2+=1
                     for jx in range(nx3_1):
-                        rx=X3_1[jx,0]; rgx=X3_1[jx,1]; rox=X3_1[jx,2]
-                        if (rx & col_u2_2)==z64 and eq_bits_42(rx & y2, 1) and eq_bits_42(rgx & y2, 2):
-                            X3_2[nx3_2,0]=rx; X3_2[nx3_2,1]=rgx; X3_2[nx3_2,2]=rox; nx3_2+=1
+                        rx=X3_1_rx[jx]
+                        if (rx & col_u2_2)==z64 and has_1bit(rx & y2) and has_2bits(rx & gy2):
+                            X3_2_rx[nx3_2]=rx; X3_2_go[nx3_2,0]=X3_1_go[jx,0]; X3_2_go[nx3_2,1]=X3_1_go[jx,1]; nx3_2+=1
                     for jx in range(nx4_1):
-                        rx=X4_1[jx,0]; rgx=X4_1[jx,1]; rox=X4_1[jx,2]
-                        if (rx & col_u2_2)==z64 and eq_bits_42(rx & y2, 1) and eq_bits_42(rgx & y2, 2):
-                            X4_2[nx4_2,0]=rx; X4_2[nx4_2,1]=rgx; X4_2[nx4_2,2]=rox; nx4_2+=1
+                        rx=X4_1_rx[jx]
+                        if (rx & col_u2_2)==z64 and has_1bit(rx & y2) and has_2bits(rx & gy2):
+                            X4_2_rx[nx4_2]=rx; X4_2_go[nx4_2,0]=X4_1_go[jx,0]; X4_2_go[nx4_2,1]=X4_1_go[jx,1]; nx4_2+=1
                     for jx in range(nx5_1):
-                        rx=X5_1[jx,0]; rgx=X5_1[jx,1]; rox=X5_1[jx,2]
-                        if (rx & col_u2_2)==z64 and eq_bits_42(rx & y2, 1) and eq_bits_42(rgx & y2, 2):
-                            X5_2[nx5_2,0]=rx; X5_2[nx5_2,1]=rgx; X5_2[nx5_2,2]=rox; nx5_2+=1
+                        rx=X5_1_rx[jx]
+                        if (rx & col_u2_2)==z64 and has_1bit(rx & y2) and has_2bits(rx & gy2):
+                            X5_2_rx[nx5_2]=rx; X5_2_go[nx5_2,0]=X5_1_go[jx,0]; X5_2_go[nx5_2,1]=X5_1_go[jx,1]; nx5_2+=1
                     for jx in range(nx6_1):
-                        rx=X6_1[jx,0]; rgx=X6_1[jx,1]; rox=X6_1[jx,2]
-                        if (rx & col_u2_2)==z64 and eq_bits_42(rx & y2, 1) and eq_bits_42(rgx & y2, 2):
-                            X6_2[nx6_2,0]=rx; X6_2[nx6_2,1]=rgx; X6_2[nx6_2,2]=rox; nx6_2+=1
+                        rx=X6_1_rx[jx]
+                        if (rx & col_u2_2)==z64 and has_1bit(rx & y2) and has_2bits(rx & gy2):
+                            X6_2_rx[nx6_2]=rx; X6_2_go[nx6_2,0]=X6_1_go[jx,0]; X6_2_go[nx6_2,1]=X6_1_go[jx,1]; nx6_2+=1
                     for jx in range(nx7_1):
-                        rx=X7_1[jx,0]; rgx=X7_1[jx,1]; rox=X7_1[jx,2]
-                        if (rx & col_u2_2)==z64 and eq_bits_42(rx & y2, 1) and eq_bits_42(rgx & y2, 2):
-                            X7_2[nx7_2,0]=rx; X7_2[nx7_2,1]=rgx; X7_2[nx7_2,2]=rox; nx7_2+=1
+                        rx=X7_1_rx[jx]
+                        if (rx & col_u2_2)==z64 and has_1bit(rx & y2) and has_2bits(rx & gy2):
+                            X7_2_rx[nx7_2]=rx; X7_2_go[nx7_2,0]=X7_1_go[jx,0]; X7_2_go[nx7_2,1]=X7_1_go[jx,1]; nx7_2+=1
                 if nx0_2==0 or nx1_2==0 or nx2_2==0 or nx3_2==0 or nx4_2==0 or nx5_2==0 or nx6_2==0 or nx7_2==0:
                     break
                 col_u2_3 = col_u2_2 | (col_u1_1 & ry3)
                 col_u1_3 = col_u1_2 | ry3
-                nx0_3=0; nx1_3=0; nx2_3=0; nx3_3=0; nx4_3=0; nx5_3=0; nx6_3=0; nx7_3=0
-                for jx in range(nx0_2):
-                    rx=X0_2[jx,0]; rgx=X0_2[jx,1]; rox=X0_2[jx,2]
-                    if (rx & col_u2_3)==z64 and eq_bits_42(rx & ry3, 1) and eq_bits_42(rgx & ry3, 2):
-                        X0_3[nx0_3,0]=rx; X0_3[nx0_3,1]=rgx; X0_3[nx0_3,2]=rox; nx0_3+=1
-                if nx0_3==0: continue
-                for jx in range(nx1_2):
-                    rx=X1_2[jx,0]; rgx=X1_2[jx,1]; rox=X1_2[jx,2]
-                    if (rx & col_u2_3)==z64 and eq_bits_42(rx & ry3, 1) and eq_bits_42(rgx & ry3, 2):
-                        X1_3[nx1_3,0]=rx; X1_3[nx1_3,1]=rgx; X1_3[nx1_3,2]=rox; nx1_3+=1
-                if nx1_3==0: continue
-                for jx in range(nx2_2):
-                    rx=X2_2[jx,0]; rgx=X2_2[jx,1]; rox=X2_2[jx,2]
-                    if (rx & col_u2_3)==z64 and eq_bits_42(rx & ry3, 1) and eq_bits_42(rgx & ry3, 2):
-                        X2_3[nx2_3,0]=rx; X2_3[nx2_3,1]=rgx; X2_3[nx2_3,2]=rox; nx2_3+=1
-                if nx2_3==0: continue
-                for jx in range(nx3_2):
-                    rx=X3_2[jx,0]; rgx=X3_2[jx,1]; rox=X3_2[jx,2]
-                    if (rx & col_u2_3)==z64 and eq_bits_42(rx & ry3, 1) and eq_bits_42(rgx & ry3, 2):
-                        X3_3[nx3_3,0]=rx; X3_3[nx3_3,1]=rgx; X3_3[nx3_3,2]=rox; nx3_3+=1
-                if nx3_3==0: continue
-                for jx in range(nx4_2):
-                    rx=X4_2[jx,0]; rgx=X4_2[jx,1]; rox=X4_2[jx,2]
-                    if (rx & col_u2_3)==z64 and eq_bits_42(rx & ry3, 1) and eq_bits_42(rgx & ry3, 2):
-                        X4_3[nx4_3,0]=rx; X4_3[nx4_3,1]=rgx; X4_3[nx4_3,2]=rox; nx4_3+=1
-                if nx4_3==0: continue
-                for jx in range(nx5_2):
-                    rx=X5_2[jx,0]; rgx=X5_2[jx,1]; rox=X5_2[jx,2]
-                    if (rx & col_u2_3)==z64 and eq_bits_42(rx & ry3, 1) and eq_bits_42(rgx & ry3, 2):
-                        X5_3[nx5_3,0]=rx; X5_3[nx5_3,1]=rgx; X5_3[nx5_3,2]=rox; nx5_3+=1
-                if nx5_3==0: continue
-                for jx in range(nx6_2):
-                    rx=X6_2[jx,0]; rgx=X6_2[jx,1]; rox=X6_2[jx,2]
-                    if (rx & col_u2_3)==z64 and eq_bits_42(rx & ry3, 1) and eq_bits_42(rgx & ry3, 2):
-                        X6_3[nx6_3,0]=rx; X6_3[nx6_3,1]=rgx; X6_3[nx6_3,2]=rox; nx6_3+=1
-                if nx6_3==0: continue
-                for jx in range(nx7_2):
-                    rx=X7_2[jx,0]; rgx=X7_2[jx,1]; rox=X7_2[jx,2]
-                    if (rx & col_u2_3)==z64 and eq_bits_42(rx & ry3, 1) and eq_bits_42(rgx & ry3, 2):
-                        X7_3[nx7_3,0]=rx; X7_3[nx7_3,1]=rgx; X7_3[nx7_3,2]=rox; nx7_3+=1
-                if nx7_3==0: continue
 
-                nd, sl = solve_8dom_after_y(
-                    col_u1_3, col_u2_3,
-                    X0_3, nx0_3, X1_3, nx1_3, X2_3, nx2_3, X3_3, nx3_3,
-                    X4_3, nx4_3, X5_3, nx5_3, X6_3, nx6_3, X7_3, nx7_3,
+                ptr = 0
+                av1 = z64
+                av2 = z64
+
+                ns_st = ptr; d_or = z64
+                for jx in range(nx0_2):
+                    rx=X0_2_rx[jx]
+                    if (rx & col_u2_3)==z64 and has_1bit(rx & ry3) and has_2bits(rx & rgy3):
+                        ar_rx[0,ptr]=rx; cand_rx[ptr]=rx; cand_rgx[ptr]=X0_2_go[jx,0]; cand_rox[ptr]=X0_2_go[jx,1]; arena[0,ptr]=ptr; ptr+=1; d_or|=rx
+                n_s = ptr - ns_st
+                if n_s == 0: continue
+                av2 |= av1 & d_or; av1 |= d_or
+                dom_v[0,0]=0; dom_start[0,0]=ns_st; dom_cnt[0,0]=n_s
+
+                ns_st = ptr; d_or = z64
+                for jx in range(nx1_2):
+                    rx=X1_2_rx[jx]
+                    if (rx & col_u2_3)==z64 and has_1bit(rx & ry3) and has_2bits(rx & rgy3):
+                        ar_rx[0,ptr]=rx; cand_rx[ptr]=rx; cand_rgx[ptr]=X1_2_go[jx,0]; cand_rox[ptr]=X1_2_go[jx,1]; arena[0,ptr]=ptr; ptr+=1; d_or|=rx
+                n_s = ptr - ns_st
+                if n_s == 0: continue
+                av2 |= av1 & d_or; av1 |= d_or
+                dom_v[0,1]=1; dom_start[0,1]=ns_st; dom_cnt[0,1]=n_s
+
+                ns_st = ptr; d_or = z64
+                for jx in range(nx2_2):
+                    rx=X2_2_rx[jx]
+                    if (rx & col_u2_3)==z64 and has_1bit(rx & ry3) and has_2bits(rx & rgy3):
+                        ar_rx[0,ptr]=rx; cand_rx[ptr]=rx; cand_rgx[ptr]=X2_2_go[jx,0]; cand_rox[ptr]=X2_2_go[jx,1]; arena[0,ptr]=ptr; ptr+=1; d_or|=rx
+                n_s = ptr - ns_st
+                if n_s == 0: continue
+                av2 |= av1 & d_or; av1 |= d_or
+                dom_v[0,2]=2; dom_start[0,2]=ns_st; dom_cnt[0,2]=n_s
+
+                ns_st = ptr; d_or = z64
+                for jx in range(nx3_2):
+                    rx=X3_2_rx[jx]
+                    if (rx & col_u2_3)==z64 and has_1bit(rx & ry3) and has_2bits(rx & rgy3):
+                        ar_rx[0,ptr]=rx; cand_rx[ptr]=rx; cand_rgx[ptr]=X3_2_go[jx,0]; cand_rox[ptr]=X3_2_go[jx,1]; arena[0,ptr]=ptr; ptr+=1; d_or|=rx
+                n_s = ptr - ns_st
+                if n_s == 0: continue
+                av2 |= av1 & d_or; av1 |= d_or
+                dom_v[0,3]=3; dom_start[0,3]=ns_st; dom_cnt[0,3]=n_s
+
+                ns_st = ptr; d_or = z64
+                for jx in range(nx4_2):
+                    rx=X4_2_rx[jx]
+                    if (rx & col_u2_3)==z64 and has_1bit(rx & ry3) and has_2bits(rx & rgy3):
+                        ar_rx[0,ptr]=rx; cand_rx[ptr]=rx; cand_rgx[ptr]=X4_2_go[jx,0]; cand_rox[ptr]=X4_2_go[jx,1]; arena[0,ptr]=ptr; ptr+=1; d_or|=rx
+                n_s = ptr - ns_st
+                if n_s == 0: continue
+                av2 |= av1 & d_or; av1 |= d_or
+                dom_v[0,4]=4; dom_start[0,4]=ns_st; dom_cnt[0,4]=n_s
+
+                ns_st = ptr; d_or = z64
+                for jx in range(nx5_2):
+                    rx=X5_2_rx[jx]
+                    if (rx & col_u2_3)==z64 and has_1bit(rx & ry3) and has_2bits(rx & rgy3):
+                        ar_rx[0,ptr]=rx; cand_rx[ptr]=rx; cand_rgx[ptr]=X5_2_go[jx,0]; cand_rox[ptr]=X5_2_go[jx,1]; arena[0,ptr]=ptr; ptr+=1; d_or|=rx
+                n_s = ptr - ns_st
+                if n_s == 0: continue
+                av2 |= av1 & d_or; av1 |= d_or
+                dom_v[0,5]=5; dom_start[0,5]=ns_st; dom_cnt[0,5]=n_s
+
+                ns_st = ptr; d_or = z64
+                for jx in range(nx6_2):
+                    rx=X6_2_rx[jx]
+                    if (rx & col_u2_3)==z64 and has_1bit(rx & ry3) and has_2bits(rx & rgy3):
+                        ar_rx[0,ptr]=rx; cand_rx[ptr]=rx; cand_rgx[ptr]=X6_2_go[jx,0]; cand_rox[ptr]=X6_2_go[jx,1]; arena[0,ptr]=ptr; ptr+=1; d_or|=rx
+                n_s = ptr - ns_st
+                if n_s == 0: continue
+                av2 |= av1 & d_or; av1 |= d_or
+                dom_v[0,6]=6; dom_start[0,6]=ns_st; dom_cnt[0,6]=n_s
+
+                ns_st = ptr; d_or = z64
+                for jx in range(nx7_2):
+                    rx=X7_2_rx[jx]
+                    if (rx & col_u2_3)==z64 and has_1bit(rx & ry3) and has_2bits(rx & rgy3):
+                        ar_rx[0,ptr]=rx; cand_rx[ptr]=rx; cand_rgx[ptr]=X7_2_go[jx,0]; cand_rox[ptr]=X7_2_go[jx,1]; arena[0,ptr]=ptr; ptr+=1; d_or|=rx
+                n_s = ptr - ns_st
+                if n_s == 0: continue
+                av2 |= av1 & d_or; av1 |= d_or
+                dom_v[0,7]=7; dom_start[0,7]=ns_st; dom_cnt[0,7]=n_s
+
+                nd, sl = backtrack_8dom_soa(
+                    col_u1_3, col_u2_3, av1, av2,
+                    cand_rx, cand_rgx, cand_rox,
+                    ar_rx, arena, dom_v, dom_start, dom_cnt, j_ord,
+                    cur_choice, u1_stack, u2_stack, pu_stack,
                     Gp8, KW8, ALL60
                 )
                 loc_nodes += nd
@@ -580,7 +667,8 @@ def main():
                 rem_deg[v_idx] = need
                 for c, w, cb, gcb, ob in comb: rem_deg[w] += 1
         bt_v(0, 0, 0, 0, 0, 0)
-        arr = np.ascontiguousarray(np.array(res, dtype=np.uint64))
+        arr = np.array(res, dtype=np.uint64)
+        arr = np.ascontiguousarray(arr[np.argsort(arr[:, 0])])
         y_cache[key] = arr
         return arr
 
@@ -614,7 +702,8 @@ def main():
                     rem_deg[v_idx] = need
                 for c, w, cb, gcb, ob in comb: rem_deg[w] += 1
         bt_v(0, 0, 0, 0, 0, 0)
-        arr = np.ascontiguousarray(np.array(res, dtype=np.uint64))
+        arr = np.array(res, dtype=np.uint64)
+        arr = np.ascontiguousarray(arr[np.argsort(arr[:, 0])])
         x_cache[key] = arr
         return arr
 
@@ -725,8 +814,11 @@ def main():
         is_g012_flag = np.ascontiguousarray(np.array(g012_flags, dtype=np.int32))
         luts_swap01 = build_perm_luts(swap01_perms)
 
-        reps = np.ascontiguousarray([i for i in range(len(Y[0])) if Y[0][i, 0] == cy_cans[0][i]], dtype=np.int32)
-        rep_canons = np.ascontiguousarray([cy_cans[0][i] for i in reps], dtype=np.uint64)
+        raw_reps = [i for i in range(len(Y[0])) if Y[0][i, 0] == cy_cans[0][i]]
+        n_stripe = 32
+        striped_reps = [raw_reps[idx] for s in range(n_stripe) for idx in range(s, len(raw_reps), n_stripe)]
+        reps = np.ascontiguousarray(striped_reps, dtype=np.int32)
+        rep_canons = np.ascontiguousarray([cy_cans[0][i] for i in striped_reps], dtype=np.uint64)
 
         if idx_m == 0:
             _ = solve_class_114_parallel(

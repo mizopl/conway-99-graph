@@ -743,7 +743,8 @@ def main():
                 for c, w, cb, gcb, ob in comb:
                     rem_deg[w] += 1
         bt_v(0, 0, 0, 0, 0, 0)
-        arr = np.ascontiguousarray(np.array(res, dtype=np.uint64))
+        arr = np.array(res, dtype=np.uint64)
+        arr = np.ascontiguousarray(arr[np.argsort(arr[:, 0])])
         y_cache[key] = arr
         return arr
 
@@ -798,7 +799,8 @@ def main():
                     for c, w, cb, gcb, ob in comb:
                         rem_deg[w] += 1
         bt_v(0, 0, 0, 0, 0, 0)
-        arr = np.ascontiguousarray(np.array(res, dtype=np.uint64))
+        arr = np.array(res, dtype=np.uint64)
+        arr = np.ascontiguousarray(arr[np.argsort(arr[:, 0])])
         x_cache[key] = arr
         return arr
 
@@ -924,8 +926,11 @@ def main():
         is_g012_flag = np.ascontiguousarray(np.array(g012_flags, dtype=np.int32))
         luts_swap01 = build_perm_luts(swap01_perms)
 
-        reps = np.ascontiguousarray([i for i in range(len(Y[0])) if Y[0][i, 0] == cy_cans[0][i]], dtype=np.int32)
-        rep_canons = np.ascontiguousarray([cy_cans[0][i] for i in reps], dtype=np.uint64)
+        raw_reps = [i for i in range(len(Y[0])) if Y[0][i, 0] == cy_cans[0][i]]
+        n_stripe = 32
+        striped_reps = [raw_reps[idx] for s in range(n_stripe) for idx in range(s, len(raw_reps), n_stripe)]
+        reps = np.ascontiguousarray(striped_reps, dtype=np.int32)
+        rep_canons = np.ascontiguousarray([cy_cans[0][i] for i in striped_reps], dtype=np.uint64)
         print(f"    -> K4_{idx_m:02d} X-pools {[len(x) for x in X03]} ready in {time.time()-t_x:.2f}s (reps={len(reps)}, |Stab|={len(stab2_m16)*len(stab4_sub)})...", flush=True)
 
         if idx_m == 0:

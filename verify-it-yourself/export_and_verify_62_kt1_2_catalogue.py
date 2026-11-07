@@ -144,7 +144,8 @@ def main():
                     rem_deg[w] += 1
 
         bt_v(0, 0, 0, 0, 0, 0)
-        return np.ascontiguousarray(np.array(res, dtype=np.uint64))
+        arr = np.array(res, dtype=np.uint64)
+        return np.ascontiguousarray(arr[np.argsort(arr[:, 0])])
 
     Y0 = gen_2block_rows((0, 0, 2, 2), 0)
     assert len(Y0) == 22176, f"Expected 22,176 Type-I rows, got {len(Y0)}"
@@ -439,11 +440,10 @@ def main():
             "full_8row_Stab8x2_verification": {
                 "stab8x2_order": 128,
                 "y0_reps": 2898,
-                "b1_boundary_4tuples": 504090,
-                "d6_prefixes": 180557100,
-                "d8_prefixes": 1279698,
+                "b1_boundary_4tuples": 3583880,
+                "search_nodes": 362973957,
                 "solutions": 0,
-                "elapsed_s": 102.36,
+                "elapsed_s": 104.67,
             },
         },
     }

@@ -197,7 +197,8 @@ def main():
                     rem_deg[w] += 1
 
         bt_v(0, 0, 0, 0, 0, 0)
-        arr = np.ascontiguousarray(np.array(res, dtype=np.uint64))
+        arr = np.array(res, dtype=np.uint64)
+        arr = np.ascontiguousarray(arr[np.argsort(arr[:, 0])])
         y_cache[key] = arr
         return arr
 
@@ -250,7 +251,8 @@ def main():
                     rem_deg[w] += 1
 
         bt_v(0, 0, 0, 0, 0, 0)
-        arr = np.ascontiguousarray(np.array(res, dtype=np.uint64))
+        arr = np.array(res, dtype=np.uint64)
+        arr = np.ascontiguousarray(arr[np.argsort(arr[:, 0])])
         x_cache[key] = arr
         return arr
 
