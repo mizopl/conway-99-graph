@@ -1,6 +1,6 @@
 # Meta-Level Research Notes & Open Directions (`Work in Progress`): The 6D Orthoplex $\beta_6$, `1-3 / 3-1` Ternary Domino Duality, 5-Graph Diophantine Classification ($d \mid 63$), Cross-Slice Coupling (`Gen V.5`: `2.49×` A100 Speedup), and Higher-SRG Seed & Cayley Obstructions (`Theorems 33–41`)
 
-> **Status (`2026-10-28`, Meta-Research / Work in Progress):** These notes document our ongoing architectural exploration beyond single-slice row-by-row enumeration, developed within the **[`we*star`](https://github.com/mizopl/we-star)** human–AI autoresearch loop on a single 16 GB Apple M1 laptop. Rather than a finished academic paper, this document serves as an open laboratory notebook mapping the higher-dimensional geometry of the problem (`Theorems 33–41`, `62` formal declarations machine-checked in Core Lean 4.35.0 with `0 sorryAx` — and `0 axioms` on structural theorems `38a, 39a, 39b, 41` — in [`verify-it-yourself/ChiralNullspaceAndHandshaking.lean`](../verify-it-yourself/ChiralNullspaceAndHandshaking.lean)), benchmarking the `Gen V.5` CUDA kernel (`2.49×` faster on `1× NVIDIA A100`), and outlining the next structural directions ($\mathcal{T}_1$ & $\mathcal{T}_3$).
+> **Status (`2026-11-14`, Meta-Research / Work in Progress):** These notes document our ongoing architectural exploration beyond single-slice row-by-row enumeration, developed within the **[`we*star`](https://github.com/mizopl/we-star)** human–AI autoresearch loop on a single 16 GB Apple M1 laptop. Rather than a finished academic paper, this document serves as an open laboratory notebook mapping the higher-dimensional geometry of the problem (`69` formal theorems in [`verify-it-yourself/ChiralNullspaceAndHandshaking.lean`](../verify-it-yourself/ChiralNullspaceAndHandshaking.lean) / `71` `theorem` declarations across the 4 `.lean` files, machine-checked in Core Lean 4.35.0 with `0 sorryAx` — and `0 axioms` on structural theorems `38a, 39a, 39b, 41`), benchmarking the `Gen V.5` CUDA kernel (`2.49×` faster on `1× NVIDIA A100`), and outlining the next structural directions ($\mathcal{T}_1$ & $\mathcal{T}_3$).
 
 ---
 
@@ -16,8 +16,8 @@ Across the automorphism and local-slice hierarchy of John H. Conway's 99-graph p
 2. **All Symmetric, Polygonally Decomposable, and Seed Dodecagonal $C_{12}$ Strata under `(0, 7, 0)` (`913 / 913 = 100% Certified UNSAT` on a Single M1 Laptop):**
    - Every orbit with $\ge 1$ Type-I block ($k_{\text{type1}}(S_r) \ge 1$: `391 / 391 UNSAT`), every multi-component polygonal cleavage of the dodecagon (`4+2`: `168 / 168 UNSAT`, `3+3`: `55 / 55` canonical = `178 / 178 UNSAT`, `2+2+2`: `10 / 10` canonical = `265 / 265 UNSAT`), and all **`3 / 3` Seed Dodecagon $C_{12}$ orbits at ground state $h = 0$ (`Orbit 0`, `Orbit 1670`, `Orbit 2118`)** are `100% CERTIFIED UNSAT` (`sols = 0`).
 
-3. **The Irreducible Freckled Stratum (`Class 6`, $h = 1..6$): `270 / 2,670` (`10.11%`) Certified `UNSAT` (`1,180 / 3,580 = 32.96%` Total Orbits):**
-   - Within the remaining single-component `Class 6` stratum (`2,670` canonical orbits across freckle excitation rings $h = 1..6$), **`270` orbits** (`269` in [`verify-it-yourself/null2_k0_6_partial.json`](../verify-it-yourself/null2_k0_6_partial.json) + `Orbit 2118`, with `41` active mid-bundle checkpoints saved in [`verify-it-yourself/null2_k0_6_ckpts.json`](../verify-it-yourself/null2_k0_6_ckpts.json)) are certified `UNSAT` (`sols = 0`).
+3. **The Irreducible Freckled Stratum (`Class 6`, $h = 1..6$): `289 / 2,670` (`10.82%`) Certified `UNSAT` (`1,199 / 3,580 = 33.49%` Total Orbits):**
+   - Within the remaining single-component `Class 6` stratum (`2,670` canonical orbits across freckle excitation rings $h = 1..6$), **`289` orbits** (`289` unique orbits in [`verify-it-yourself/null2_k0_6_partial.json`](../verify-it-yourself/null2_k0_6_partial.json) including `Orbit 2118`, with `45` active mid-bundle checkpoints saved in [`verify-it-yourself/null2_k0_6_ckpts.json`](../verify-it-yourself/null2_k0_6_ckpts.json)) are certified `UNSAT` (`sols = 0`).
 
 ---
 
@@ -103,9 +103,9 @@ In a single-slice solver (`Lens 3`), enforcing $M_{36 \times 60} M_{36 \times 60
 
 ---
 
-## 3. Canonical Synthesis: The Five Master Theorems (`Master Theorems I–V` in Core Lean 4, `42` Theorems, `0 sorryAx`)
+## 3. Canonical Synthesis: The Five Master Theorems (`Master Theorems I–V` in Core Lean 4, `69` Theorems, `0 sorryAx`)
 
-All **42 formal theorems** (`67` declarations, `0 sorryAx`) in [`verify-it-yourself/ChiralNullspaceAndHandshaking.lean`](../verify-it-yourself/ChiralNullspaceAndHandshaking.lean) consolidate into **Five Master Theorems (`Master Theorems I–V`)**. Below, each Master Theorem is given in **(a) a plain-language explanation** (direct and free of excessive metaphors) and **(b) its exact mathematical formulation with Lean 4 proofs**.
+All **69 formal theorems** in [`verify-it-yourself/ChiralNullspaceAndHandshaking.lean`](../verify-it-yourself/ChiralNullspaceAndHandshaking.lean) (`71` `theorem` declarations across all 4 `.lean` files, `0 sorryAx`) consolidate into **Five Master Theorems (`Master Theorems I–V`)**. Below, each Master Theorem is given in **(a) a plain-language explanation** (direct and free of excessive metaphors) and **(b) its exact mathematical formulation with Lean 4 proofs**.
 
 ### 3.1. Master Theorem I: Diophantine-Lattice & Cayley Classification of the 5-Graph Universe
 *(Unifies `Theorems 2, 35, 36, 39a, 39b, 41, 42a, 42b`)*
@@ -165,7 +165,7 @@ Rather than brute-forcing the remaining `Class 6` orbits one isolated slice $S_0
 
 ### Direction $\mathcal{T}_1$: Global 7-Slice Triality Coupling on the $42 \times 42$ Orbit Space
 Evaluating a single slice $S_0$ in isolation ignores the other **6 slices $S_1, \dots, S_6$** around $x_0$. In the full 99-vertex graph under $g = -I_7$:
-- All **7 slices $S_0, \dots, S_6$** intersect pairwise across the $\binom{7}{2} = 21$ four-vertex cells $Q_{\{r, t\}} = S_r \cap S_t$ ($42$ involution orbits) and must **simultaneously** avoid all `913` certified `UNSAT` symmetric/decomposable/seed orbits and all `270` certified `UNSAT` `Class 6` orbits.
+- All **7 slices $S_0, \dots, S_6$** intersect pairwise across the $\binom{7}{2} = 21$ four-vertex cells $Q_{\{r, t\}} = S_r \cap S_t$ ($42$ involution orbits) and must **simultaneously** avoid all `910` certified `UNSAT` symmetric/decomposable/seed orbits and all `289` certified `UNSAT` `Class 6` orbits.
 - Since $k_{\text{type1}}(S_r) = 0$ for all $r \in \{0, \dots, 6\}$, in the global $42 \times 42$ equation $B = 2P_\pi + |D|$ ($B^2 + B - 12I_{42} = M_{21}^{\text{true}} \otimes J_2$), no involution partner $\pi(u)$ can lie in the same cell $Q_{\{r, t\}}$, so $\pi(u)$ cannot lie in $S_r \cap S_t$. Consequently, for every orbit $u \in Q_{\{r, t\}}$, **at most one** of the two slices $S_r, S_t$ can have a diagonal freckle $\mathrm{KW}(u, u) = 0$ ($M^+(u) = E(u)$), while any diagonal freckle in $S_r$ rigidly pins the $\Lambda$-hinge $\{c, g(c)\}$ in the dual slices.
 
 ### Direction $\mathcal{T}_3$: Orthoplex-to-Orthoplex Edge Bijection ($X = U_{M_0}\Pi$)
@@ -177,7 +177,7 @@ Each of the 6 column-blocks $b \in \{0, \dots, 5\}$ is therefore a 10-edge subgr
 
 ## 5. Open Invitation: Compute Partners & Collaborative Completion
 
-All theoretical reductions, formal Lean 4 proofs (`42` theorems, `67` declarations, `0 sorryAx`, synthesized into `5 Master Theorems`), CPU solvers (`913 / 913` symmetric, decomposable, and $C_{12}$ seed orbits verifiable on a single 16 GB M1 laptop), and the first **`10.11%` (`270 / 2,670` orbits, `1,180 / 3,580 = 32.96%` of the full `(0, 7, 0)` space)** of the asymmetric `Class 6` sweep were developed by an independent human–AI research team (`we*`) on a single laptop supplemented by modest cloud GPU runs.
+All theoretical reductions, formal Lean 4 proofs (`69` theorems in `ChiralNullspaceAndHandshaking.lean`, `71` `theorem` declarations across all 4 `.lean` files, `0 sorryAx`, synthesized into `5 Master Theorems`), CPU solvers (`910` symmetric/decomposable orbits plus seed orbit `2118` and `288` additional `Class 6` orbits — `1,199 / 3,580 = 33.49%` overall), and the first **`10.82%` (`289 / 2,670` orbits, `1,199 / 3,580 = 33.49%` of the full `(0, 7, 0)` space)** of the asymmetric `Class 6` sweep were developed by an independent human–AI research team (`we*`) on a single laptop supplemented by modest cloud GPU runs.
 
 While we pursue the pure cross-slice theoretical collapse ($\mathcal{T}_1 + \mathcal{T}_3$) locally, **our deterministic CUDA C++ solver (`Gen V.6d` + `Master Theorems I–V` / `Theorems 34, 35, 37, 40 & 40b`, benchmarked at `2.05 s / orbit-batch` on `1× NVIDIA A100` — `4.17×` faster than `Gen V.4` and `1.68×` faster than `Gen V.5` with `-58.2%` `d6` and `-85.4%` `d8` — with per-batch JSON checkpointing in [`verify-it-yourself/null2_k0_6_ckpts.json`](../verify-it-yourself/null2_k0_6_ckpts.json) and zero-trust SHA-256 verification) is ready to run out-of-the-box on any modern multi-GPU cluster (`NVIDIA A100 / H100`)**.
 

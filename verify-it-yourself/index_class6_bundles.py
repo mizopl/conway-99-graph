@@ -332,11 +332,26 @@ def main():
     with open(INDEX_JSON_PATH, "w", encoding="utf-8") as f:
         json.dump(index_doc, f, indent=2)
 
+    rem_bundles_list = inprog_bundles_list + avail_bundles_list
+    rem_count = summary_obj["remaining_super_bundles"]
+    cert_min_id = min((e["bundle_id"] for e in cert_bundles_list), default=10000)
+    cert_max_id = max((e["bundle_id"] for e in cert_bundles_list), default=10000)
+    rem_min_id = min((e["bundle_id"] for e in rem_bundles_list), default=20000)
+    rem_max_id = max((e["bundle_id"] for e in rem_bundles_list), default=20000)
+    inprog_summary = ", ".join(
+        f"`{e['bundle_id']}` (`S{e['shard_id']}: {e['progress_pct']}%`)"
+        for e in inprog_bundles_list
+    ) or "brak"
+    shard_count = sum(1 for e in bundle_entries if e["shard_id"] >= 0)
+    shard_min_id = min((e["bundle_id"] for e in bundle_entries if e["shard_id"] >= 0), default=20000)
+    shard_max_id = max((e["bundle_id"] for e in bundle_entries if e["shard_id"] >= 0), default=20000)
+    total_sols = summary_obj["certified_tree_totals"]["total_solutions_found"]
+
     # Generate Markdown Ledger
     md_lines = [
         "# Conway's 99-Graph Problem — Class 6 Bundle Index & Zero-Trust Certificate Ledger (`Gen V.6g`)",
         "",
-        "Ten dokument stanowi główny indeks wszystkich **`207` paczek (`bundles`)** pokrywających **`2670 / 2670` (`100%`)** kanonicznych $B_6$-orbit w nierozkładalnej warstwie **`Class 6`** (`pojedynczy 12-wierzchołkowy cykl ziarna`, $|\\mathrm{Aut}(\\Gamma)| \\ge 2$).",
+        f"Ten dokument stanowi główny indeks wszystkich **`{summary_obj['total_bundles']}` paczek (`bundles`)** pokrywających **`2670 / 2670` (`100%`)** kanonicznych $B_6$-orbit w nierozkładalnej warstwie **`Class 6`** (`pojedynczy 12-wierzchołkowy cykl ziarna`, $|\\mathrm{{Aut}}(\\Gamma)| \\ge 2$).",
         "",
         "---",
         "",
@@ -346,19 +361,19 @@ def main():
         "| :--- | ---: | :--- |",
         f"| **Wszystkie orbity `Class 6`** | **`2 670`** | Pełna przestrzeń nierozkładalnych 12-wierzchołkowych ziaren pod inwolucją $(0,7,0)$ |",
         f"| **Certyfikowane orbity (`CERTIFIED_UNSAT`)** | **`{len(cert_by_orbit)} / 2 670` (`{summary_obj['completion_pct']}%`)** | Wykluczone z dokładnymi niezmiennikami drzewa `(reps, d4, d6, d8, sols=0)` |",
-        f"| **Pozostałe orbity do wyliczenia** | **`{2670 - len(cert_by_orbit)} / 2 670`** | Zgrupowane w **`164` paczkach `Saddle-Free`** (`ID 20000..20170`, `Shards 0..5`) |",
-        f"| **Paczki certyfikowane (`ID 10000..10042`)** | **`{len(cert_bundles_list)}`** | Zapisane atomowo w `verify-it-yourself/class6_bundles/bundle_100xx.json` |",
-        f"| **Paczki w trakcie (`IN_PROGRESS`)** | **`{len(inprog_bundles_list)}`** | `20074` (`S0: 40.47%`), `20008` (`S2: 39.71%` + `Batch 145: 59.85 s`), `20093` (`S3: 45.68%`), `20155` (`S4: 52.66%`), `20073` (`S5: 81.90%`) |",
+        f"| **Pozostałe orbity do wyliczenia** | **`{2670 - len(cert_by_orbit)} / 2 670`** | Zgrupowane w **`{rem_count}` pozostałych paczkach `Saddle-Free`** (`ID {rem_min_id}..{rem_max_id}`, `Shards 0..5`) |",
+        f"| **Paczki certyfikowane (`ID {cert_min_id}..{cert_max_id}`)** | **`{len(cert_bundles_list)}`** | Zapisane atomowo w `verify-it-yourself/class6_bundles/bundle_<id>.json` |",
+        f"| **Paczki w trakcie (`IN_PROGRESS`)** | **`{len(inprog_bundles_list)}`** | {inprog_summary} |",
         f"| **Paczki wolne (`AVAILABLE`)** | **`{len(avail_bundles_list)}`** | Gotowe do pobrania i przeliczenia przez dowolny węzeł GPU |",
         f"| **Łączna liczba odwiedzonych węzłów `d4` (certyfikowane)** | **`{summary_obj['certified_tree_totals']['sum_d4_across_certified_bundles']:,}`** | Dokładny niezmiennik poziomu `d4` (4-wierzchołkowy stożek) |",
         f"| **Łączna liczba odwiedzonych węzłów `d6` (certyfikowane)** | **`{summary_obj['certified_tree_totals']['sum_d6_across_certified_bundles']:,}`** | Dokładny niezmiennik poziomu `d6` (6-wierzchołkowy stożek) |",
         f"| **Łączna liczba odwiedzonych węzłów `d8` (certyfikowane)** | **`{summary_obj['certified_tree_totals']['sum_d8_across_certified_orbits']:,}`** | Dokładny niezmiennik poziomu `d8` (8-wierzchołkowy most) |",
-        f"| **Znalezione rozwiązania (`sols`)** | **`0`** | Dowód sprzeczności (`UNSAT`) dla wszystkich `270` certyfikowanych orbit |",
-        f"| **Szacowany czas pozostałych `164` paczek (`Gen V.6g`)** | **`~{summary_obj['remaining_compute_estimate']['est_a100_v6g_hours_total']} A100-h`** | Przy potwierdzonym przyspieszeniu **`4.73x`** (`59.85 s` vs `283.04 s` na `Batch 145`) |",
+        f"| **Znalezione rozwiązania (`sols`)** | **`{total_sols}`** | Dowód sprzeczności (`UNSAT`) dla wszystkich `{len(cert_by_orbit)}` certyfikowanych orbit |",
+        f"| **Szacowany czas pozostałych `{rem_count}` paczek (`Gen V.6g`)** | **`~{summary_obj['remaining_compute_estimate']['est_a100_v6g_hours_total']} A100-h`** | Przy potwierdzonym przyspieszeniu **`4.73x`** (`59.85 s` vs `283.04 s` na `Batch 145`) |",
         "",
         "---",
         "",
-        "## 2. Podział Pozostałych `164` Paczek na `Shards 0..5`",
+        f"## 2. Podział `{shard_count}` Paczek `Saddle-Free` na `Shards 0..5` (`{rem_count}` Pozostałych)",
         "",
         "| Shard | Rekomendowane GPU | Liczba paczek | Wszystkie orbity w paczkach | Nowe (niecertyfikowane) orbity | Suma `work_est` | Szacowany czas (`Gen V.6g` A100-h) | W trakcie (`IN_PROGRESS`) |",
         "| :---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: |",
@@ -405,7 +420,7 @@ def main():
         "",
         "---",
         "",
-        "## 4. Indeks Wszystkich `164` Pozostałych Paczek `Saddle-Free` (`ID 20000..20170`)",
+        f"## 4. Indeks Wszystkich `{shard_count}` Paczek `Saddle-Free` (`ID {shard_min_id}..{shard_max_id}` — `{rem_count}` Pozostałych)",
         "",
         "| Bundle ID | Shard | Status | Orbity (nowe/wszystkie) | `coset_mem` | `r6` / `r7` | `|H6|` | Postęp (`reps`) | `work_est` | Est. A100 (`Gen V.6g`) | Lista Orbit (`orbit_idx`) |",
         "| :---: | :---: | :---: | :---: | ---: | :---: | ---: | :---: | ---: | ---: | :--- |",
@@ -426,7 +441,7 @@ def main():
         "",
         "---",
         "",
-        "## 5. Indeks Wszystkich `43` Certyfikowanych Paczek `UNSAT` (`ID 10000..10042` — `270 / 270` Orbit)",
+        f"## 5. Indeks Wszystkich `{len(cert_bundles_list)}` Certyfikowanych Paczek `UNSAT` (`ID {cert_min_id}..{cert_max_id}` — `{len(cert_by_orbit)}` Orbit)",
         "",
         "| Bundle ID | Orig ID | Orbity | `reps` | `d4` | `d6` | `sum_d8` | `sols` | Czas GPU (`s`) | Certyfikowane Orbity (`orbit_idx`) |",
         "| :---: | :---: | ---: | ---: | ---: | ---: | ---: | :---: | ---: | :--- |",

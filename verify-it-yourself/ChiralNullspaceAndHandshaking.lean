@@ -37,7 +37,7 @@
         [`32` sub-cones], `class6Crystal28Table` [`28` 4-row crystals], and the integer parameter ladders).
 
   =============================================================================
-  COMPLETE ARCHITECTURE OF THE 41 STRUCTURAL THEOREMS (`62` LEAN 4 DECLARATIONS)
+  COMPLETE ARCHITECTURE OF THE 69 FORMAL THEOREMS (`0 sorryAx` IN CORE LEAN 4.35.0)
   =============================================================================
   * CHAPTER 0 — First-Principles SRG & Spectral Definitions (`SimpleGraph 99`, `IsSRG 14 1 2`):
     - `simpleGraph_adj_ne_of_loopless`, `conway99_srg_layer_and_slice_parameters`,
@@ -1569,12 +1569,13 @@ theorem conway99_seven_slice_root_selection_bypassing_stratum51
   have h_le1 : ∀ r : Fin 7, 0 ≤ k_slice r ∧ k_slice r ≤ 1 := by
     intro r
     refine ⟨h_nonneg r, ?_⟩
-    by_contra h_not
-    have h_ge2 : 2 ≤ k_slice r := by omega
-    rcases h_ge2_stratum r h_ge2 with h_kw | h_t3 | h_t2
-    · exact h_unsat_kw0 (o_slice r) h_kw (h_valid r)
-    · exact h_unsat_t1_3 (o_slice r) h_t3 (h_valid r)
-    · exact h_unsat_t1_2 (o_slice r) h_t2 (h_valid r)
+    by_cases h_le : k_slice r ≤ 1
+    · exact h_le
+    · have h_ge2 : 2 ≤ k_slice r := by omega
+      rcases h_ge2_stratum r h_ge2 with h_kw | h_t3 | h_t2
+      · exact False.elim (h_unsat_kw0 (o_slice r) h_kw (h_valid r))
+      · exact False.elim (h_unsat_t1_3 (o_slice r) h_t3 (h_valid r))
+      · exact False.elim (h_unsat_t1_2 (o_slice r) h_t2 (h_valid r))
   have h_ex := (seven_triangle_type1_handshaking
     (k_slice 0) (k_slice 1) (k_slice 2) (k_slice 3) (k_slice 4) (k_slice 5) (k_slice 6) numEdges
     (h_le1 0) (h_le1 1) (h_le1 2) (h_le1 3) (h_le1 4) (h_le1 5) (h_le1 6) h_handshake).2
@@ -2388,7 +2389,39 @@ theorem we_star_cross_slice_residual_matrix_and_mask_exclusion_theorem
        (wfk_c = 1 → ¬(xek_c = 1 ∧ gxk_c = 1)) ∧
        (wk_c = 1 → ¬(xmk_c = 1 ∧ gxek_c = 1)) ∧
        (wfk_c = 1 → ¬(xek_c = 1 ∧ gxmk_c = 1)))) := by
-  omega
+  rcases h_wk with rfl | rfl <;> rcases h_wfk with rfl | rfl
+  · constructor <;> intro h
+    · refine ⟨fun h0 => by rcases h0 with h1 | h1 <;> omega,
+              fun h1 => by omega, fun h1 => by omega, fun h1 => by omega, fun h1 => by omega⟩
+    · refine ⟨?_, ?_, ?_⟩
+      · rcases h_xk with rfl | rfl <;> rcases h_gxfk with rfl | rfl <;> omega
+      · rcases h_xk with rfl | rfl <;> rcases h_xmk with rfl | rfl <;> rcases h_gxek with rfl | rfl <;> omega
+      · rcases h_gxk with rfl | rfl <;> rcases h_gxmk with rfl | rfl <;> rcases h_xek with rfl | rfl <;> omega
+  · have h_mrgX : rgX_c ≥ 0 ↔ (¬(xek_c = 1 ∧ gxk_c = 1) ∧ ¬(xek_c = 1 ∧ gxmk_c = 1)) := by
+      rcases h_xek with rfl | rfl <;> rcases h_gxk with rfl | rfl <;> rcases h_gxmk with rfl | rfl <;>
+        constructor <;> intro h <;> first | omega | refine ⟨fun h1 => by omega, fun h1 => by omega⟩
+    have h_mrW : rW_c ≥ 0 ↔ ¬(xk_c = 1 ∧ gxfk_c = 1) := by
+      rcases h_xk with rfl | rfl <;> rcases h_gxfk with rfl | rfl <;>
+        constructor <;> intro h <;> omega
+    have h_rXpos : rX_c ≥ 0 := by
+      rcases h_xk with rfl | rfl <;> rcases h_xmk with rfl | rfl <;> rcases h_gxek with rfl | rfl <;> omega
+    constructor <;> intro h
+    · refine ⟨fun _ => h_mrW.mp h.1, fun h1 => by omega,
+              fun _ => (h_mrgX.mp h.2.2).1, fun h1 => by omega, fun _ => (h_mrgX.mp h.2.2).2⟩
+    · refine ⟨h_mrW.mpr (h.1 (Or.inr rfl)), h_rXpos, h_mrgX.mpr ⟨h.2.2.1 rfl, h.2.2.2.2 rfl⟩⟩
+  · have h_mrX : rX_c ≥ 0 ↔ (¬(xk_c = 1 ∧ gxek_c = 1) ∧ ¬(xmk_c = 1 ∧ gxek_c = 1)) := by
+      rcases h_gxek with rfl | rfl <;> rcases h_xk with rfl | rfl <;> rcases h_xmk with rfl | rfl <;>
+        constructor <;> intro h <;> first | omega | refine ⟨fun h1 => by omega, fun h1 => by omega⟩
+    have h_mrW : rW_c ≥ 0 ↔ ¬(xk_c = 1 ∧ gxfk_c = 1) := by
+      rcases h_xk with rfl | rfl <;> rcases h_gxfk with rfl | rfl <;>
+        constructor <;> intro h <;> omega
+    have h_rgXpos : rgX_c ≥ 0 := by
+      rcases h_gxk with rfl | rfl <;> rcases h_gxmk with rfl | rfl <;> rcases h_xek with rfl | rfl <;> omega
+    constructor <;> intro h
+    · refine ⟨fun _ => h_mrW.mp h.1, fun _ => (h_mrX.mp h.2.1).1,
+              fun h1 => by omega, fun _ => (h_mrX.mp h.2.1).2, fun h1 => by omega⟩
+    · refine ⟨h_mrW.mpr (h.1 (Or.inl rfl)), h_mrX.mpr ⟨h.2.1 rfl, h.2.2.2.1 rfl⟩, h_rgXpos⟩
+  · omega
 
 /-- Theorem 38a (`odd_order_disjoint_star_bundle_structural` — Universal First-Principles
     Proof of the Odd-Order Disjoint Star-Bundle Law over an arbitrary vertex type `α`):

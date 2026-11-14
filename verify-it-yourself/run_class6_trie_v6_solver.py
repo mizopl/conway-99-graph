@@ -195,6 +195,136 @@ extern "C" int c_gen_6block_rows(
     return ctx.out_count;
 }
 
+static inline uint64_t get_gx_host(uint64_t rx) {
+    return ((rx & 0x1111111111111111ULL) << 3)
+         | ((rx & 0x2222222222222222ULL) << 1)
+         | ((rx & 0x4444444444444444ULL) >> 1)
+         | ((rx & 0x8888888888888888ULL) >> 3);
+}
+
+static inline bool match_kw_host(uint64_t gx_a, uint64_t rx_b, int kw, const uint64_t* W_adj) {
+    if (kw == 0) return (gx_a & rx_b) == 0ULL;
+    uint64_t inter = gx_a & rx_b;
+    if (popcnt64(inter) != kw) return false;
+    if (kw == 2) {
+        int c = __builtin_ctzll(inter);
+        if ((inter & W_adj[c]) != 0ULL) return false;
+    }
+    return true;
+}
+
+extern "C" void c_eval_cone_perm6(
+    const uint64_t** L_ptrs, const int32_t* L_lens,
+    const int32_t* Gp, const int32_t* KW0, const uint64_t* FM,
+    const uint64_t* W_adj,
+    uint64_t* out_pair_d4, uint64_t* out_sum_sz, int32_t* out_npairs
+) {
+    for (int i = 0; i < 6; ++i) out_pair_d4[i] = 0ULL;
+    for (int i = 0; i < 4; ++i) out_sum_sz[i] = 0ULL;
+    *out_npairs = 0;
+
+    int n0 = L_lens[0];
+    if (n0 <= 0) return;
+
+    uint64_t* x_a0[6];
+    for (int a = 1; a < 6; ++a) {
+        x_a0[a] = (uint64_t*)malloc((size_t)L_lens[a] * sizeof(uint64_t));
+    }
+    uint64_t* cands[6];
+    for (int a = 2; a < 6; ++a) {
+        cands[a] = (uint64_t*)malloc(16384 * sizeof(uint64_t));
+    }
+
+    const int pairs_a[6] = {2, 2, 2, 3, 3, 4};
+    const int pairs_b[6] = {3, 4, 5, 4, 5, 5};
+
+    int n_s0 = (n0 < 12) ? n0 : 12;
+    for (int s0 = 0; s0 < n_s0; ++s0) {
+        int idx0 = (s0 * 7919 + (n0 / 3)) % n0;
+        uint64_t x0 = L_ptrs[0][(size_t)idx0 * 3 + 0];
+        uint64_t gx0 = L_ptrs[0][(size_t)idx0 * 3 + 1];
+
+        int n_a0[6] = {0, 0, 0, 0, 0, 0};
+        for (int a = 1; a < 6; ++a) {
+            int gp0a = Gp[0 * 6 + a];
+            int kw0a = KW0[0 * 6 + a];
+            uint64_t fm0a = FM[0 * 6 + a];
+            uint64_t fb0 = (gp0a == 0 ? x0 : 0ULL) | (gx0 & fm0a);
+            const uint64_t* LA = L_ptrs[a];
+            int len_a = L_lens[a];
+            int cnt = 0;
+            for (int i = 0; i < len_a; ++i) {
+                uint64_t rx = LA[(size_t)i * 3 + 0];
+                if ((rx & fb0) == 0ULL && (gp0a == 0 || popcnt64(x0 & rx) == gp0a) && match_kw_host(gx0, rx, kw0a, W_adj)) {
+                    x_a0[a][cnt++] = rx;
+                }
+            }
+            n_a0[a] = cnt;
+        }
+        int n1 = n_a0[1];
+        if (n1 == 0) continue;
+
+        int n_s1 = (n1 < 2) ? n1 : 2;
+        for (int s1 = 0; s1 < n_s1; ++s1) {
+            int idx1 = (s1 * 104729 + (n1 / 2)) % n1;
+            uint64_t x1 = x_a0[1][idx1];
+            uint64_t gx1 = get_gx_host(x1);
+            uint64_t u2_01 = x0 & x1;
+
+            int n_c[6] = {0, 0, 0, 0, 0, 0};
+            for (int a = 2; a < 6; ++a) {
+                int gp1a = Gp[1 * 6 + a];
+                int kw1a = KW0[1 * 6 + a];
+                uint64_t fm1a = FM[1 * 6 + a];
+                uint64_t fb1 = u2_01 | (gp1a == 0 ? x1 : 0ULL) | (gx1 & fm1a);
+                const uint64_t* src = x_a0[a];
+                int len_s = n_a0[a];
+                int cnt = 0;
+                for (int i = 0; i < len_s; ++i) {
+                    uint64_t rx = src[i];
+                    if ((rx & fb1) == 0ULL && (gp1a == 0 || popcnt64(x1 & rx) == gp1a) && match_kw_host(gx1, rx, kw1a, W_adj)) {
+                        if (cnt < 16384) cands[a][cnt++] = rx;
+                    }
+                }
+                n_c[a] = cnt;
+                out_sum_sz[a - 2] += (uint64_t)cnt;
+            }
+            (*out_npairs)++;
+
+            uint64_t u1_01 = x0 | x1;
+            for (int p_idx = 0; p_idx < 6; ++p_idx) {
+                int a = pairs_a[p_idx], b = pairs_b[p_idx];
+                int ra = (n_c[a] <= n_c[b]) ? a : b;
+                int rb = (n_c[a] <= n_c[b]) ? b : a;
+                int na = n_c[ra], nb = n_c[rb];
+                if (na == 0 || nb == 0) continue;
+                const uint64_t* Xa = cands[ra];
+                const uint64_t* Xb = cands[rb];
+                int gp_ab = Gp[ra * 6 + rb];
+                int kw_ab = KW0[ra * 6 + rb];
+                uint64_t fm_ab = FM[ra * 6 + rb];
+                uint64_t d4_cnt = 0ULL;
+                for (int ia = 0; ia < na; ++ia) {
+                    uint64_t x2 = Xa[ia];
+                    uint64_t gx2 = get_gx_host(x2);
+                    uint64_t u2_012 = u2_01 | (u1_01 & x2);
+                    uint64_t fb23 = u2_012 | (gp_ab == 0 ? x2 : 0ULL) | (gx2 & fm_ab);
+                    for (int ib = 0; ib < nb; ++ib) {
+                        uint64_t x3 = Xb[ib];
+                        if ((x3 & fb23) == 0ULL && (gp_ab == 0 || popcnt64(x2 & x3) == gp_ab) && match_kw_host(gx2, x3, kw_ab, W_adj)) {
+                            d4_cnt++;
+                        }
+                    }
+                }
+                out_pair_d4[p_idx] += d4_cnt;
+            }
+        }
+    }
+
+    for (int a = 1; a < 6; ++a) free(x_a0[a]);
+    for (int a = 2; a < 6; ++a) free(cands[a]);
+}
+
 __global__ void compute_canon3_kernel(
     const uint64_t* __restrict__ L_a,
     int n_rows,
@@ -219,7 +349,7 @@ __global__ void compute_canon3_kernel(
     out_can[idx] = best;
 }
 
-#define MAX_C0 65536
+#define MAX_C0 32768
 #define MAX_C1 16384
 #define MAX_C1_67 8192
 #define MAX_VALID_I2 4096
@@ -1784,7 +1914,7 @@ extern "C" void gpu_compute_canons3(
     cudaFree(d_out);
 }
 
-#define MAX_R0_SLOTS 16384
+#define MAX_R0_SLOTS 32768
 #define MAX_POOLS_PER_BUNDLE 256
 #define MAX_CANS_PER_BUNDLE 16
 
@@ -1990,6 +2120,36 @@ extern "C" int gpu_trie_solve_batch(
     CUDA_CHECK(cudaMemcpy(out_sol_per_mem, ctx->d_sol_per_mem, ctx->num_members * sizeof(uint64_t), cudaMemcpyDeviceToHost));
     return 0;
 }
+
+extern "C" void gpu_trie_free(void* vctx) {
+    if (!vctx) return;
+    SolverTrieCtx* ctx = (SolverTrieCtx*)vctx;
+    for (int i = 0; i < ctx->num_pools; ++i) {
+        if (ctx->d_pools[i]) cudaFree(ctx->d_pools[i]);
+    }
+    for (int i = 0; i < ctx->num_cans; ++i) {
+        if (ctx->d_cans[i]) cudaFree(ctx->d_cans[i]);
+    }
+    if (ctx->d_pool_ptrs_dev) cudaFree(ctx->d_pool_ptrs_dev);
+    if (ctx->d_pool_lens_dev) cudaFree(ctx->d_pool_lens_dev);
+    if (ctx->d_can_ptrs_dev)  cudaFree(ctx->d_can_ptrs_dev);
+    if (ctx->d_mem_specs)     cudaFree(ctx->d_mem_specs);
+    if (ctx->g_c_r0)          cudaFree(ctx->g_c_r0);
+    if (ctx->g_n_r0)          cudaFree(ctx->g_n_r0);
+    if (ctx->d_tasks)         cudaFree(ctx->d_tasks);
+    if (ctx->d_task_counter)  cudaFree(ctx->d_task_counter);
+    if (ctx->d_scratch)       cudaFree(ctx->d_scratch);
+    if (ctx->d_reps)          cudaFree(ctx->d_reps);
+    if (ctx->d_rep_canons)    cudaFree(ctx->d_rep_canons);
+    if (ctx->d_d4_cnt)        cudaFree(ctx->d_d4_cnt);
+    if (ctx->d_d6_cnt)        cudaFree(ctx->d_d6_cnt);
+    if (ctx->d_d8_per_g7)     cudaFree(ctx->d_d8_per_g7);
+    if (ctx->d_sol_per_mem)   cudaFree(ctx->d_sol_per_mem);
+    if (ctx->d_overflow)      cudaFree(ctx->d_overflow);
+    delete[] ctx->h_n1;
+    delete[] ctx->h_tasks;
+    delete ctx;
+}
 """
 
 class R0SpecC(ctypes.Structure):
@@ -2059,6 +2219,12 @@ def main():
         ctypes.c_int, ctypes.c_void_p, ctypes.c_int
     ]
     lib.c_gen_6block_rows.restype = ctypes.c_int
+    lib.c_eval_cone_perm6.argtypes = [
+        ctypes.c_void_p, ctypes.c_void_p,
+        ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p
+    ]
     lib.gpu_compute_canons3.argtypes = [
         ctypes.c_void_p, ctypes.c_int,
         ctypes.c_void_p, ctypes.c_int,
@@ -2083,6 +2249,7 @@ def main():
         ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p
     ]
     lib.gpu_trie_solve_batch.restype = ctypes.c_int
+    lib.gpu_trie_free.argtypes = [ctypes.c_void_p]
 
     F12 = np.zeros((12, 12), dtype=int)
     for b_idx in range(6):
@@ -2337,14 +2504,16 @@ def main():
     bundle_out_dir = os.environ.get("BUNDLE_OUT_DIR", os.path.join(script_dir, "class6_bundles"))
     ckpt_file_path = os.environ.get("CKPT_FILE", os.path.join(script_dir, "null2_k0_6_ckpts.json"))
 
-    print(f"Running Multi-Orbit 4-Level Trie Gen V.6g Class 6 on {len(target_bundles)} bundles (total in plan: {len(bundles)})...", flush=True)
+    print(f"Running Multi-Orbit 4-Level Trie Gen V.6i Class 6 on {len(target_bundles)} bundles (total in plan: {len(bundles)})...", flush=True)
     summary = []
+    auto_cone_perm = int(os.environ.get("AUTO_CONE_PERM", "1"))
+    auto_bridge_unif = int(os.environ.get("AUTO_BRIDGE_UNIF", "1"))
+    manual_cone_perm_env = os.environ.get("CONE_PERM", "").strip()
+    pairs_2345 = [(2, 3), (2, 4), (2, 5), (3, 4), (3, 5), (4, 5)]
 
-    for b_pos, b_idx in enumerate(target_bundles):
-        t_b = time.time()
-        bundle = bundles[b_idx]
-        all_members = []
-        for g6 in bundle["r6_groups"]:
+    def build_bundle_cone_tables(b_obj):
+        members = []
+        for g6 in b_obj["r6_groups"]:
             for g7 in g6["r7_groups"]:
                 for m in g7["members"]:
                     idx_o = m["orbit_idx"]
@@ -2355,35 +2524,262 @@ def main():
                     Ecm = Em[np.ix_(gi, gi)]
                     KW0_ord = KW0m[np.ix_(gi, gi)][np.ix_(ro, ro)]
                     m["_FM"] = build_member_FM(Mcm, Ecm, KW0_ord, ro)
-                    all_members.append(m)
-
-        m0 = all_members[0]
-        M_0, E_0, Gp_0, KW0_0 = orbits_6[m0["orbit_idx"]]
-        gi0 = m0["g_inv"]
-        ro0 = m0["row_order"]
-        Mc0 = M_0[np.ix_(gi0, gi0)]
-        Ec0 = E_0[np.ix_(gi0, gi0)]
-        Gpc0 = Gp_0[np.ix_(gi0, gi0)] - 2 * I12
-        KW0c0 = KW0_0[np.ix_(gi0, gi0)]
-        Delta0c0 = 2 * J12 - I12 - F12 - Mc0 - (Ec0 @ F12)
-
-        cone6_rows = ro0[:6]
-        cone6_Gp = np.ascontiguousarray(Gpc0[np.ix_(cone6_rows, cone6_rows)], dtype=np.int32)
-        cone6_KW0 = np.ascontiguousarray(KW0c0[np.ix_(cone6_rows, cone6_rows)], dtype=np.int32)
-
-        cone6_FM_raw = np.full((6, 6), ALL1_U64, dtype=np.uint64)
-        for m in all_members:
-            cone6_FM_raw &= m["_FM"][:6, :6]
-
-        # Law M16: Decoupled 6-Cone automorphism group Aut_dec(C6*)
-        aut_dec = bundle["aut_dec"]
-        cone6_FM = cone6_FM_raw.copy()
-        for pi_6, g_p in aut_dec:
+                    members.append(m)
+        m0_loc = members[0]
+        M_0_l, E_0_l, Gp_0_l, KW0_0_l = orbits_6[m0_loc["orbit_idx"]]
+        gi0_l = m0_loc["g_inv"]
+        ro0_l = m0_loc["row_order"]
+        Mc0_l = M_0_l[np.ix_(gi0_l, gi0_l)]
+        Ec0_l = E_0_l[np.ix_(gi0_l, gi0_l)]
+        Gpc0_l = Gp_0_l[np.ix_(gi0_l, gi0_l)] - 2 * I12
+        KW0c0_l = KW0_0_l[np.ix_(gi0_l, gi0_l)]
+        Delta0c0_l = 2 * J12 - I12 - F12 - Mc0_l - (Ec0_l @ F12)
+        c6_rows = ro0_l[:6]
+        c6_Gp = np.ascontiguousarray(Gpc0_l[np.ix_(c6_rows, c6_rows)], dtype=np.int32)
+        c6_KW0 = np.ascontiguousarray(KW0c0_l[np.ix_(c6_rows, c6_rows)], dtype=np.int32)
+        c6_FM_raw = np.full((6, 6), ALL1_U64, dtype=np.uint64)
+        for m in members:
+            c6_FM_raw &= m["_FM"][:6, :6]
+        aut_d = b_obj["aut_dec"]
+        c6_FM = c6_FM_raw.copy()
+        for pi_6, g_p in aut_d:
             c_map = [col_idx[(g_p[j1], g_p[j2])] for (j1, j2) in cols_60]
             for a_i in range(6):
                 for b_i in range(6):
-                    cone6_FM[a_i, b_i] &= permute_mask60(cone6_FM_raw[pi_6[a_i], pi_6[b_i]], c_map)
-        cone6_FM = np.ascontiguousarray(cone6_FM, dtype=np.uint64)
+                    c6_FM[a_i, b_i] &= permute_mask60(c6_FM_raw[pi_6[a_i], pi_6[b_i]], c_map)
+        c6_FM = np.ascontiguousarray(c6_FM, dtype=np.uint64)
+        return members, Delta0c0_l, KW0c0_l, c6_rows, c6_Gp, c6_KW0, c6_FM, aut_d
+
+    def apply_perm6_to_bundle(b_orig, perm6):
+        import copy
+        b_new = copy.deepcopy(b_orig)
+        inv6 = [0] * 6
+        for i_p, p_val in enumerate(perm6):
+            inv6[p_val] = i_p
+        b_new["aut_dec"] = [
+            [[inv6[pi_6[p_val]] for p_val in perm6], g_p]
+            for pi_6, g_p in b_new["aut_dec"]
+        ]
+        for g6 in b_new["r6_groups"]:
+            g6["gp_05_6"] = [g6["gp_05_6"][p_val] for p_val in perm6]
+            g6["kw_05_6"] = [g6["kw_05_6"][p_val] for p_val in perm6]
+            for g7 in g6["r7_groups"]:
+                g7["gp_06_7"] = [g7["gp_06_7"][p_val] for p_val in perm6] + [g7["gp_06_7"][6]]
+                g7["kw_06_7"] = [g7["kw_06_7"][p_val] for p_val in perm6] + [g7["kw_06_7"][6]]
+                for m in g7["members"]:
+                    ro = m["row_order"]
+                    m["row_order"] = [ro[p_val] for p_val in perm6] + list(ro[6:])
+        return b_new
+
+    def apply_bridge_unification_to_bundle(b_orig):
+        import copy
+        b_new = copy.deepcopy(b_orig)
+        orig_r6_cnt = len(b_new["r6_groups"])
+        orig_r7_cnt = sum(len(g6["r7_groups"]) for g6 in b_new["r6_groups"])
+        sz_cache = {}
+
+        def get_psz(deg_t, kw_d):
+            k = (deg_t, kw_d)
+            if k not in sz_cache:
+                sz_cache[k] = len(gen_6block_rows_fast(deg_t, kw_d))
+            return sz_cache[k]
+
+        members_data = []
+        for g6 in b_new["r6_groups"]:
+            for g7 in g6["r7_groups"]:
+                for m in g7["members"]:
+                    idx_o = m["orbit_idx"]
+                    gi = m["g_inv"]
+                    ro = m["row_order"]
+                    Mm, Em, Gpm, KW0m = orbits_6[idx_o]
+                    Mcm = Mm[np.ix_(gi, gi)]
+                    Ecm = Em[np.ix_(gi, gi)]
+                    Gp_ord = (Gpm[np.ix_(gi, gi)] - 2 * I12)[np.ix_(ro, ro)]
+                    KW0_ord = KW0m[np.ix_(gi, gi)][np.ix_(ro, ro)]
+                    Delta0_ord = (2 * J12 - I12 - F12 - Mcm - (Ecm @ F12))[ro, :]
+                    FM_ord = build_member_FM(Mcm, Ecm, KW0_ord, ro)
+                    psz = [get_psz(tuple(int(Delta0_ord[r, j]) for j in range(12)), int(KW0_ord[r, r])) for r in range(12)]
+                    members_data.append({
+                        "m": m, "Gp": Gp_ord, "KW0": KW0_ord, "Delta0": Delta0_ord, "FM": FM_ord, "psz": psz
+                    })
+
+        dom_pairs = [(6, 7), (8, 9), (10, 11)]
+        all_k7_freq = {}
+        all_k6_freq = {}
+        mem_choices = []
+
+        for md in members_data:
+            Gp = md["Gp"]; KW0 = md["KW0"]; Delta0 = md["Delta0"]; FM = md["FM"]; psz = md["psz"]
+            dom_345_ok = (int(Gp[6, 7]) == 0 and int(Gp[8, 9]) == 0 and int(Gp[10, 11]) == 0)
+            cand_first = [(6, 7), (7, 6), (8, 9), (9, 8), (10, 11), (11, 10)] if dom_345_ok else [(6, 7)]
+
+            def row_score(r_idx):
+                fb_m = 0
+                for j in range(6):
+                    fb_m |= (int(FM[j, r_idx]) ^ int(ALL1_U64))
+                gp_z = sum(1 for j in range(6) if Gp[j, r_idx] == 0)
+                return psz[r_idx] * (0.833 ** bin(fb_m).count("1")) * (0.15 ** gp_z)
+
+            choices = []
+            seen_k7 = set()
+            for (b6, b7) in cand_first:
+                deg6 = tuple(int(Delta0[b6, j]) for j in range(12))
+                kw66 = int(KW0[b6, b6])
+                gp6 = tuple(int(Gp[j, b6]) for j in range(6))
+                kw6 = tuple(int(KW0[j, b6]) for j in range(6))
+                k6 = (deg6, kw66, gp6, kw6)
+
+                deg7 = tuple(int(Delta0[b7, j]) for j in range(12))
+                kw77 = int(KW0[b7, b7])
+                gp7 = tuple(int(Gp[j, b7]) for j in range(6)) + (int(Gp[b6, b7]),)
+                kw7 = tuple(int(KW0[j, b7]) for j in range(6)) + (int(KW0[b6, b7]),)
+                k7 = (k6, deg7, kw77, gp7, kw7)
+
+                fb7_m = int(FM[b6, b7]) ^ int(ALL1_U64)
+                for j in range(6):
+                    fb7_m |= (int(FM[j, b7]) ^ int(ALL1_U64))
+                gp7_z = sum(1 for j in range(6) if Gp[j, b7] == 0) + (1 if Gp[b6, b7] == 0 else 0)
+                est_n6 = row_score(b6)
+                est_n7 = psz[b7] * (0.833 ** bin(fb7_m).count("1")) * (0.15 ** gp7_z)
+
+                rem_doms = []
+                for (u, v) in dom_pairs:
+                    if {u, v} != {b6, b7}:
+                        if dom_345_ok and row_score(v) < row_score(u):
+                            rem_doms.append((row_score(v) + row_score(u), v, u))
+                        else:
+                            rem_doms.append((row_score(u) + row_score(v), u, v))
+                if dom_345_ok:
+                    rem_doms.sort(key=lambda t: t[0])
+                bperm = (b6, b7, rem_doms[0][1], rem_doms[0][2], rem_doms[1][1], rem_doms[1][2])
+                choices.append({
+                    "bperm": bperm, "k6": k6, "k7": k7,
+                    "est_n6": est_n6, "est_n7": est_n7, "cost": est_n6 + est_n7
+                })
+                if k7 not in seen_k7:
+                    seen_k7.add(k7)
+                    all_k7_freq[k7] = all_k7_freq.get(k7, 0) + 1
+                    all_k6_freq[k6] = all_k6_freq.get(k6, 0) + 1
+            mem_choices.append((md["m"], choices))
+
+        r6_map = {}
+        for m_obj, choices in mem_choices:
+            best_c = min(choices, key=lambda c: (round(c["cost"], 1), -all_k7_freq[c["k7"]], -all_k6_freq[c["k6"]], c["k7"]))
+            ro = m_obj["row_order"]
+            m_obj["row_order"] = list(ro[:6]) + [ro[idx_r] for idx_r in best_c["bperm"]]
+            k6 = best_c["k6"]
+            k7 = best_c["k7"]
+            if k6 not in r6_map:
+                r6_map[k6] = {}
+            if k7 not in r6_map[k6]:
+                r6_map[k6][k7] = []
+            r6_map[k6][k7].append(m_obj)
+
+        new_r6_groups = []
+        for k6 in sorted(r6_map.keys()):
+            deg6, kw66, gp6, kw6 = k6
+            r7_list = []
+            for k7 in sorted(r6_map[k6].keys()):
+                _, deg7, kw77, gp7, kw7 = k7
+                r7_list.append({
+                    "deg7": list(deg7),
+                    "kw77": int(kw77),
+                    "gp_06_7": list(gp7),
+                    "kw_06_7": list(kw7),
+                    "members": r6_map[k6][k7]
+                })
+            new_r6_groups.append({
+                "deg6": list(deg6),
+                "kw66": int(kw66),
+                "gp_05_6": list(gp6),
+                "kw_05_6": list(kw6),
+                "r7_groups": r7_list
+            })
+        b_new["r6_groups"] = new_r6_groups
+        new_r6_cnt = len(new_r6_groups)
+        new_r7_cnt = sum(len(g6["r7_groups"]) for g6 in new_r6_groups)
+        return b_new, orig_r6_cnt, orig_r7_cnt, new_r6_cnt, new_r7_cnt
+
+    for b_pos, b_idx in enumerate(target_bundles):
+        t_b = time.time()
+        bundle = bundles[b_idx]
+        if manual_cone_perm_env:
+            perm6_manual = [int(x) for x in manual_cone_perm_env.split(",")]
+            if tuple(perm6_manual) != (0, 1, 2, 3, 4, 5):
+                bundle = apply_perm6_to_bundle(bundle, perm6_manual)
+                print(f"  [CONE_PERM] Manual cone permutation {tuple(perm6_manual)} applied to Bundle {bundle.get('bundle_idx', b_idx)}", flush=True)
+
+        all_members, Delta0c0, KW0c0, cone6_rows, cone6_Gp, cone6_KW0, cone6_FM, aut_dec = build_bundle_cone_tables(bundle)
+
+        if not manual_cone_perm_env and auto_cone_perm:
+            L_6_init = [
+                gen_6block_rows_fast(tuple(int(Delta0c0[r, j]) for j in range(12)), int(KW0c0[r, r]))
+                for r in cone6_rows
+            ]
+            L_ptrs_init = (ctypes.c_void_p * 6)(*[p.ctypes.data_as(ctypes.c_void_p) for p in L_6_init])
+            L_lens_init = (ctypes.c_int32 * 6)(*[len(p) for p in L_6_init])
+            out_pair_d4 = np.zeros(6, dtype=np.uint64)
+            out_sum_sz = np.zeros(4, dtype=np.uint64)
+            out_npairs = ctypes.c_int32(0)
+            lib.c_eval_cone_perm6(
+                L_ptrs_init, L_lens_init,
+                cone6_Gp.ctypes.data_as(ctypes.c_void_p),
+                cone6_KW0.ctypes.data_as(ctypes.c_void_p),
+                cone6_FM.ctypes.data_as(ctypes.c_void_p),
+                arr_W_adj.ctypes.data_as(ctypes.c_void_p),
+                out_pair_d4.ctypes.data_as(ctypes.c_void_p),
+                out_sum_sz.ctypes.data_as(ctypes.c_void_p),
+                ctypes.byref(out_npairs)
+            )
+            sum_sz = {2 + i_s: int(out_sum_sz[i_s]) for i_s in range(4)}
+            pair_d4 = {pairs_2345[i_p]: int(out_pair_d4[i_p]) for i_p in range(6)}
+            base_d4 = pair_d4[(2, 3)]
+            best_ab = min(
+                pair_d4.keys(),
+                key=lambda k: (pair_d4[k], min(sum_sz[k[0]], sum_sz[k[1]]), max(sum_sz[k[0]], sum_sz[k[1]]))
+            )
+            p2, p3 = (best_ab[0], best_ab[1]) if sum_sz[best_ab[0]] <= sum_sz[best_ab[1]] else (best_ab[1], best_ab[0])
+            rem45 = sorted([a for a in [2, 3, 4, 5] if a not in best_ab], key=lambda a: sum_sz[a])
+            best_perm = [0, 1, p2, p3, rem45[0], rem45[1]]
+            if tuple(best_perm) != (0, 1, 2, 3, 4, 5) and (
+                pair_d4[best_ab] < 0.85 * base_d4
+                or (best_ab == (2, 3) and sum_sz[3] < 0.85 * sum_sz[2])
+            ):
+                ratio_d4 = base_d4 / max(1, pair_d4[best_ab])
+                msz_list = [round(sum_sz[a] / max(1, out_npairs.value), 1) for a in range(2, 6)]
+                print(
+                    f"  [CLSS-1 Auto-Perm6] Bundle {bundle.get('bundle_idx', b_idx)}: perm={tuple(best_perm)} "
+                    f"collapses sample d4 {base_d4} -> {pair_d4[best_ab]} ({ratio_d4:.2f}x) | mean_sz={msz_list}",
+                    flush=True
+                )
+                bundle = apply_perm6_to_bundle(bundle, best_perm)
+                all_members, Delta0c0, KW0c0, cone6_rows, cone6_Gp, cone6_KW0, cone6_FM, aut_dec = build_bundle_cone_tables(bundle)
+
+        resume_map = dict(trie_plan.get("resume_state", {}))
+        if os.path.exists(ckpt_file_path):
+            try:
+                with open(ckpt_file_path, "r") as cf:
+                    disk_ckpts = json.load(cf)
+                for k_c, v_c in disk_ckpts.items():
+                    if isinstance(v_c, dict) and int(v_c.get("reps_done", 0)) >= int(resume_map.get(str(k_c), {}).get("reps_done", -1)):
+                        resume_map[str(k_c)] = v_c
+            except Exception as e_ck:
+                print(f"Warning: could not read {ckpt_file_path}: {e_ck}", flush=True)
+        orig_b_id = str(bundle.get("bundle_idx", b_idx))
+        res_info = resume_map.get(orig_b_id, {})
+
+        if auto_bridge_unif:
+            b_unif, r6_old, r7_old, r6_new, r7_new = apply_bridge_unification_to_bundle(bundle)
+            ckpt_r7_len = len(res_info.get("d8_g7", []))
+            if (r6_new, r7_new) < (r6_old, r7_old) and (int(res_info.get("reps_done", 0)) <= 252 or ckpt_r7_len == r7_new):
+                if ckpt_r7_len != r7_new:
+                    res_info = {}
+                print(
+                    f"  [Op-M5/M3 Bridge-Unif] Bundle {orig_b_id}: collapses r6={r6_old}->{r6_new}, r7={r7_old}->{r7_new}",
+                    flush=True
+                )
+                bundle = b_unif
+                all_members, Delta0c0, KW0c0, cone6_rows, cone6_Gp, cone6_KW0, cone6_FM, aut_dec = build_bundle_cone_tables(bundle)
 
         pool_key_to_id = {}
         pool_list = []
@@ -2630,10 +3026,7 @@ def main():
             num_mem, ctypes.byref(arr_mem)
         )
 
-        batch_size = 252
-        resume_map = trie_plan.get("resume_state", {})
-        orig_b_id = str(bundle.get("bundle_idx", b_idx))
-        res_info = resume_map.get(orig_b_id, {})
+        batch_size = min(252, 32768 // max(1, num_r0))
         if start_batch_env > 0:
             default_start_rep = (start_batch_env - 1) * batch_size
         else:
@@ -2690,6 +3083,15 @@ def main():
                 "sol_mem": [int(x) for x in cum_sol_mem],
             }
             print("JSON_BATCH_CKPT:" + json.dumps(ckpt_obj), flush=True)
+            if start_rep == 0 or start_rep == int(res_info.get("reps_done", 0)):
+                resume_map[orig_b_id] = ckpt_obj
+                try:
+                    tmp_ck = ckpt_file_path + ".tmp"
+                    with open(tmp_ck, "w") as cf:
+                        json.dump(resume_map, cf, indent=2)
+                    os.replace(tmp_ck, ckpt_file_path)
+                except Exception:
+                    pass
 
         el = el_prev + (time.time() - t_b)
         orbit_d8 = {}
@@ -2724,7 +3126,7 @@ def main():
                 bundle_doc = {
                     "bundle_id": int(bundle.get("bundle_idx", b_idx)),
                     "status": "CERTIFIED_UNSAT" if total_sol_b == 0 else "SOLUTION_FOUND",
-                    "solver_version": "Gen_V.6g",
+                    "solver_version": "Gen_V.6h",
                     "shard_id": int(bundle.get("shard_id", -1)),
                     "num_orbits": int(n_unique_orbits),
                     "orbits": sorted(int(k) for k in orbit_d8.keys()),
@@ -2746,6 +3148,7 @@ def main():
         else:
             print(f"[Bundle {orig_b_id}] Partial slice completed (reps={start_rep}..{last_end} of {len(reps)}) in {time.time() - t_b:.2f}s (cum_el={el:.2f}s): d4={cum_d4}, d6={cum_d6}, sum_d8={total_d8_b}, sols={total_sol_b}", flush=True)
 
+    lib.gpu_trie_free(ctx)
     print("JSON_TRIE_SUMMARY:" + json.dumps(summary), flush=True)
 
 

@@ -1,0 +1,61 @@
+{
+  "bundle_id": 20154,
+  "orig_bundle_id": 20154,
+  "array_pos": 118,
+  "status": "CERTIFIED_UNSAT",
+  "shard_id": 4,
+  "shard_pos": 1,
+  "num_orbits": 3,
+  "num_uncertified_orbits": 0,
+  "orbits": [
+    164,
+    452,
+    498
+  ],
+  "num_coset_members": 32,
+  "num_r6": 11,
+  "num_r7": 16,
+  "aut_dec_order": 16,
+  "work_est": 0.963,
+  "est_a100_v6g_hours": 0.69,
+  "reps_done": 12788,
+  "reps_total": 12788,
+  "progress_pct": 100.0,
+  "d4": 78430928961,
+  "d6": 20198254076,
+  "sum_d8": 31383056,
+  "sols": 0,
+  "elapsed_s": 4365.559,
+  "orbit_certificates": [
+    {
+      "orbit_idx": 164,
+      "bundle_idx": 20154,
+      "reps": 12788,
+      "d4": 78430928961,
+      "d6": 20198254076,
+      "d8": 3218132,
+      "sols": 0,
+      "bundle_elapsed_s": 4365.559
+    },
+    {
+      "orbit_idx": 452,
+      "bundle_idx": 20154,
+      "reps": 12788,
+      "d4": 78430928961,
+      "d6": 20198254076,
+      "d8": 26521146,
+      "sols": 0,
+      "bundle_elapsed_s": 4365.559
+    },
+    {
+      "orbit_idx": 498,
+      "bundle_idx": 20154,
+      "reps": 12788,
+      "d4": 78430928961,
+      "d6": 20198254076,
+      "d8": 1643778,
+      "sols": 0,
+      "bundle_elapsed_s": 4365.559
+    }
+  ]
+}

@@ -9,29 +9,29 @@ Ten dokument stanowi główny indeks wszystkich **`207` paczek (`bundles`)** pok
 | Metryka | Wartość | Opis |
 | :--- | ---: | :--- |
 | **Wszystkie orbity `Class 6`** | **`2 670`** | Pełna przestrzeń nierozkładalnych 12-wierzchołkowych ziaren pod inwolucją $(0,7,0)$ |
-| **Certyfikowane orbity (`CERTIFIED_UNSAT`)** | **`270 / 2 670` (`10.11%`)** | Wykluczone z dokładnymi niezmiennikami drzewa `(reps, d4, d6, d8, sols=0)` |
-| **Pozostałe orbity do wyliczenia** | **`2400 / 2 670`** | Zgrupowane w **`164` paczkach `Saddle-Free`** (`ID 20000..20170`, `Shards 0..5`) |
-| **Paczki certyfikowane (`ID 10000..10042`)** | **`43`** | Zapisane atomowo w `verify-it-yourself/class6_bundles/bundle_100xx.json` |
-| **Paczki w trakcie (`IN_PROGRESS`)** | **`5`** | `20074` (`S0: 40.47%`), `20008` (`S2: 39.71%` + `Batch 145: 59.85 s`), `20093` (`S3: 45.68%`), `20155` (`S4: 52.66%`), `20073` (`S5: 81.90%`) |
-| **Paczki wolne (`AVAILABLE`)** | **`159`** | Gotowe do pobrania i przeliczenia przez dowolny węzeł GPU |
-| **Łączna liczba odwiedzonych węzłów `d4` (certyfikowane)** | **`5,052,146,980,308`** | Dokładny niezmiennik poziomu `d4` (4-wierzchołkowy stożek) |
-| **Łączna liczba odwiedzonych węzłów `d6` (certyfikowane)** | **`611,741,636,029`** | Dokładny niezmiennik poziomu `d6` (6-wierzchołkowy stożek) |
-| **Łączna liczba odwiedzonych węzłów `d8` (certyfikowane)** | **`4,064,265,762`** | Dokładny niezmiennik poziomu `d8` (8-wierzchołkowy most) |
-| **Znalezione rozwiązania (`sols`)** | **`0`** | Dowód sprzeczności (`UNSAT`) dla wszystkich `270` certyfikowanych orbit |
-| **Szacowany czas pozostałych `164` paczek (`Gen V.6g`)** | **`~15555.0 A100-h`** | Przy potwierdzonym przyspieszeniu **`4.73x`** (`59.85 s` vs `283.04 s` na `Batch 145`) |
+| **Certyfikowane orbity (`CERTIFIED_UNSAT`)** | **`289 / 2 670` (`10.82%`)** | Wykluczone z dokładnymi niezmiennikami drzewa `(reps, d4, d6, d8, sols=0)` |
+| **Pozostałe orbity do wyliczenia** | **`2381 / 2 670`** | Zgrupowane w **`161` pozostałych paczkach `Saddle-Free`** (`ID 20000..20170`, `Shards 0..5`) |
+| **Paczki certyfikowane (`ID 10000..20155`)** | **`46`** | Zapisane atomowo w `verify-it-yourself/class6_bundles/bundle_<id>.json` |
+| **Paczki w trakcie (`IN_PROGRESS`)** | **`5`** | `20074` (`S0: 40.47%`), `20153` (`S0: 65.01%`), `20008` (`S2: 39.71%`), `20093` (`S3: 45.68%`), `20165` (`S4: 32.51%`) |
+| **Paczki wolne (`AVAILABLE`)** | **`156`** | Gotowe do pobrania i przeliczenia przez dowolny węzeł GPU |
+| **Łączna liczba odwiedzonych węzłów `d4` (certyfikowane)** | **`5,896,662,896,206`** | Dokładny niezmiennik poziomu `d4` (4-wierzchołkowy stożek) |
+| **Łączna liczba odwiedzonych węzłów `d6` (certyfikowane)** | **`792,258,720,036`** | Dokładny niezmiennik poziomu `d6` (6-wierzchołkowy stożek) |
+| **Łączna liczba odwiedzonych węzłów `d8` (certyfikowane)** | **`4,933,412,063`** | Dokładny niezmiennik poziomu `d8` (8-wierzchołkowy most) |
+| **Znalezione rozwiązania (`sols`)** | **`0`** | Dowód sprzeczności (`UNSAT`) dla wszystkich `289` certyfikowanych orbit |
+| **Szacowany czas pozostałych `161` paczek (`Gen V.6g`)** | **`~15552.5 A100-h`** | Przy potwierdzonym przyspieszeniu **`4.73x`** (`59.85 s` vs `283.04 s` na `Batch 145`) |
 
 ---
 
-## 2. Podział Pozostałych `164` Paczek na `Shards 0..5`
+## 2. Podział `164` Paczek `Saddle-Free` na `Shards 0..5` (`161` Pozostałych)
 
 | Shard | Rekomendowane GPU | Liczba paczek | Wszystkie orbity w paczkach | Nowe (niecertyfikowane) orbity | Suma `work_est` | Szacowany czas (`Gen V.6g` A100-h) | W trakcie (`IN_PROGRESS`) |
 | :---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Shard 0** | `A100` | `31` | `628` | **`627`** | `5738.48` | `~4117.2 h` | `1` |
+| **Shard 0** | `A100` | `31` | `628` | **`627`** | `5738.48` | `~4117.2 h` | `2` |
 | **Shard 1** | `A100` | `34` | `580` | **`579`** | `5983.45` | `~4292.9 h` | `0` |
 | **Shard 2** | `A100` | `32` | `618` | **`617`** | `5003.90` | `~3590.2 h` | `1` |
 | **Shard 3** | `L4/A100` | `20` | `188` | **`186`** | `1522.09` | `~1092.0 h` | `1` |
-| **Shard 4** | `L4/A100` | `23` | `190` | **`184`** | `1827.05` | `~1310.9 h` | `1` |
-| **Shard 5** | `L4/A100` | `24` | `208` | **`207`** | `1605.31` | `~1151.8 h` | `1` |
+| **Shard 4** | `L4/A100` | `23` | `190` | **`178`** | `1827.05` | `~1310.9 h` | `1` |
+| **Shard 5** | `L4/A100` | `24` | `208` | **`194`** | `1605.31` | `~1151.8 h` | `0` |
 
 ---
 
@@ -66,7 +66,7 @@ python3 verify-it-yourself/index_class6_bundles.py --spot-check 20008
 
 ---
 
-## 4. Indeks Wszystkich `164` Pozostałych Paczek `Saddle-Free` (`ID 20000..20170`)
+## 4. Indeks Wszystkich `164` Paczek `Saddle-Free` (`ID 20000..20170` — `161` Pozostałych)
 
 | Bundle ID | Shard | Status | Orbity (nowe/wszystkie) | `coset_mem` | `r6` / `r7` | `|H6|` | Postęp (`reps`) | `work_est` | Est. A100 (`Gen V.6g`) | Lista Orbit (`orbit_idx`) |
 | :---: | :---: | :---: | :---: | ---: | :---: | ---: | :---: | ---: | ---: | :--- |
@@ -85,7 +85,7 @@ python3 verify-it-yourself/index_class6_bundles.py --spot-check 20008
 | **`20117`** | `S0` | `AVAILABLE` | `10/10` | `19` | `7/13` | `2` | `0%` | `26.38` | `~18.92 h` | `860, 1322, 1461, 1525, 2128, 2156, 2201, 2362, ... (+2)` |
 | **`20076`** | `S0` | `AVAILABLE` | `13/13` | `26` | `16/20` | `2` | `0%` | `13.85` | `~9.94 h` | `256, 261, 698, 724, 1338, 1341, 1346, 1438, ... (+5)` |
 | **`20132`** | `S0` | `AVAILABLE` | `9/9` | `17` | `8/13` | `2` | `0%` | `26.38` | `~18.92 h` | `818, 1413, 2114, 2147, 2150, 2355, 2384, 2385, ... (+1)` |
-| **`20153`** | `S0` | `AVAILABLE` | `3/4` | `50` | `15/27` | `16` | `0%` | `15.68` | `~11.25 h` | `825, 2076, 2118, 2122` |
+| **`20153`** | `S0` | `IN_PROGRESS` | `3/4` | `50` | `15/27` | `16` | `6552/10078` (`65.01%`) | `15.68` | `~11.25 h` | `825, 2076, 2118, 2122` |
 | **`20001`** | `S0` | `AVAILABLE` | `51/51` | `170` | `42/72` | `4` | `0%` | `3.56` | `~2.56 h` | `226, 258, 410, 416, 417, 418, 437, 438, ... (+43)` |
 | **`20003`** | `S0` | `AVAILABLE` | `44/44` | `157` | `31/43` | `4` | `0%` | `18.94` | `~13.59 h` | `227, 260, 273, 289, 459, 471, 484, 486, ... (+36)` |
 | **`20021`** | `S0` | `AVAILABLE` | `23/23` | `23` | `9/12` | `1` | `0%` | `26.29` | `~18.86 h` | `172, 436, 448, 960, 980, 1192, 1209, 1349, ... (+15)` |
@@ -187,8 +187,8 @@ python3 verify-it-yourself/index_class6_bundles.py --spot-check 20008
 | **`20134`** | `S3` | `AVAILABLE` | `9/9` | `18` | `6/12` | `2` | `0%` | `33.55` | `~24.07 h` | `262, 488, 1099, 1106, 1555, 2181, 2239, 2519, ... (+1)` |
 | **`20048`** | `S3` | `AVAILABLE` | `17/17` | `17` | `6/11` | `1` | `0%` | `167.60` | `~120.25 h` | `231, 232, 235, 280, 291, 295, 705, 1407, ... (+9)` |
 | **`20089`** | `S3` | `AVAILABLE` | `12/12` | `16` | `11/13` | `2` | `0%` | `599.19` | `~429.90 h` | `473, 561, 562, 563, 564, 820, 1046, 1107, ... (+4)` |
-| **`20155`** | `S4` | `IN_PROGRESS` | `3/3` | `32` | `4/8` | `16` | `6734/12788` (`52.66%`) | `1.16` | `~0.83 h` | `1188, 2082, 2336` |
-| **`20154`** | `S4` | `AVAILABLE` | `3/3` | `32` | `11/16` | `16` | `0%` | `0.96` | `~0.69 h` | `164, 452, 498` |
+| **`20155`** | `S4` | `CERTIFIED_UNSAT` | `0/3` | `32` | `4/8` | `16` | `12788/12788` (`100.0%`) | `1.16` | `~0.83 h` | `1188, 2082, 2336` |
+| **`20154`** | `S4` | `CERTIFIED_UNSAT` | `0/3` | `32` | `11/16` | `16` | `12788/12788` (`100.0%`) | `0.96` | `~0.69 h` | `164, 452, 498` |
 | **`20068`** | `S4` | `AVAILABLE` | `14/14` | `27` | `9/15` | `2` | `0%` | `8.94` | `~6.41 h` | `16, 69, 70, 335, 337, 357, 769, 770, ... (+6)` |
 | **`20057`** | `S4` | `AVAILABLE` | `15/15` | `29` | `12/18` | `2` | `0%` | `6.43` | `~4.62 h` | `595, 837, 1307, 1316, 1388, 1800, 1808, 1870, ... (+7)` |
 | **`20156`** | `S4` | `AVAILABLE` | `3/3` | `24` | `11/16` | `8` | `0%` | `1.44` | `~1.04 h` | `167, 396, 397` |
@@ -198,7 +198,7 @@ python3 verify-it-yourself/index_class6_bundles.py --spot-check 20008
 | **`20112`** | `S4` | `AVAILABLE` | `7/10` | `74` | `23/59` | `8` | `0%` | `3.98` | `~2.86 h` | `763, 829, 1184, 1244, 1497, 2079, 2121, 2377, ... (+2)` |
 | **`20104`** | `S4` | `AVAILABLE` | `11/11` | `21` | `7/13` | `2` | `0%` | `26.38` | `~18.92 h` | `867, 1347, 1545, 1611, 2138, 2168, 2213, 2396, ... (+3)` |
 | **`20078`** | `S4` | `AVAILABLE` | `13/13` | `25` | `14/19` | `2` | `0%` | `26.38` | `~18.92 h` | `1006, 1016, 1445, 1453, 1467, 2224, 2261, 2289, ... (+5)` |
-| **`20165`** | `S4` | `AVAILABLE` | `2/2` | `24` | `4/8` | `16` | `0%` | `8.24` | `~5.91 h` | `660, 1187` |
+| **`20165`** | `S4` | `IN_PROGRESS` | `2/2` | `24` | `4/8` | `16` | `3780/11626` (`32.51%`) | `8.24` | `~5.91 h` | `660, 1187` |
 | **`20144`** | `S4` | `AVAILABLE` | `3/6` | `64` | `19/33` | `16` | `0%` | `30.75` | `~22.07 h` | `764, 830, 1498, 1689, 2080, 2582` |
 | **`20146`** | `S4` | `AVAILABLE` | `6/6` | `20` | `8/18` | `4` | `0%` | `207.32` | `~148.75 h` | `963, 987, 2142, 2143, 2278, 2281` |
 | **`20170`** | `S4` | `AVAILABLE` | `1/1` | `16` | `4/8` | `16` | `0%` | `51.83` | `~37.19 h` | `2081` |
@@ -210,7 +210,7 @@ python3 verify-it-yourself/index_class6_bundles.py --spot-check 20008
 | **`20137`** | `S4` | `AVAILABLE` | `8/8` | `8` | `2/4` | `1` | `0%` | `26.29` | `~18.86 h` | `414, 425, 441, 1931, 1939, 2022, 2025, 2030` |
 | **`20106`** | `S4` | `AVAILABLE` | `11/11` | `26` | `18/18` | `4` | `0%` | `140.44` | `~100.76 h` | `453, 541, 543, 815, 1130, 1148, 2134, 2140, ... (+3)` |
 | **`20081`** | `S4` | `AVAILABLE` | `13/13` | `13` | `7/10` | `1` | `0%` | `1036.49` | `~743.65 h` | `496, 539, 839, 1025, 1339, 1368, 2231, 2274, ... (+5)` |
-| **`20073`** | `S5` | `IN_PROGRESS` | `13/13` | `37` | `18/25` | `4` | `37672/45996` (`81.9%`) | `1.36` | `~0.97 h` | `661, 784, 995, 1009, 1449, 1463, 1635, 1704, ... (+5)` |
+| **`20073`** | `S5` | `CERTIFIED_UNSAT` | `0/13` | `37` | `18/25` | `4` | `45996/45996` (`100.0%`) | `1.36` | `~0.97 h` | `661, 784, 995, 1009, 1449, 1463, 1635, 1704, ... (+5)` |
 | **`20124`** | `S5` | `AVAILABLE` | `9/9` | `128` | `19/54` | `16` | `0%` | `4.22` | `~3.03 h` | `17, 130, 132, 590, 593, 597, 604, 610, ... (+1)` |
 | **`20066`** | `S5` | `AVAILABLE` | `14/14` | `28` | `8/14` | `2` | `0%` | `7.91` | `~5.68 h` | `18, 71, 88, 99, 347, 349, 365, 902, ... (+6)` |
 | **`20085`** | `S5` | `AVAILABLE` | `11/12` | `24` | `13/18` | `2` | `0%` | `9.94` | `~7.13 h` | `158, 329, 330, 672, 673, 1245, 1259, 1263, ... (+4)` |
@@ -237,10 +237,13 @@ python3 verify-it-yourself/index_class6_bundles.py --spot-check 20008
 
 ---
 
-## 5. Indeks Wszystkich `43` Certyfikowanych Paczek `UNSAT` (`ID 10000..10042` — `270 / 270` Orbit)
+## 5. Indeks Wszystkich `46` Certyfikowanych Paczek `UNSAT` (`ID 10000..20155` — `289` Orbit)
 
 | Bundle ID | Orig ID | Orbity | `reps` | `d4` | `d6` | `sum_d8` | `sols` | Czas GPU (`s`) | Certyfikowane Orbity (`orbit_idx`) |
 | :---: | :---: | ---: | ---: | ---: | ---: | ---: | :---: | ---: | :--- |
+| **`20155`** | `20155` | `3` | `12,788` | `326,402,257,841` | `61,381,291,592` | `379,559,800` | **`0`** | `15010.8 s` | `1188, 2082, 2336` |
+| **`20154`** | `20154` | `3` | `12,788` | `78,430,928,961` | `20,198,254,076` | `31,383,056` | **`0`** | `4365.6 s` | `164, 452, 498` |
+| **`20073`** | `20073` | `13` | `45,996` | `439,682,729,096` | `98,937,538,339` | `458,203,445` | **`0`** | `47063.9 s` | `661, 784, 995, 1009, 1449, 1463, 1635, 1704, 1709, 1711, ... (+3)` |
 | **`10000`** | `154` | `1` | `91,392` | `186,949,606,677` | `19,342,812,368` | `113,567` | **`0`** | `2466.8 s` | `0` |
 | **`10001`** | `96` | `3` | `11,626` | `44,107,133,818` | `27,745,580,641` | `1,800,092` | **`0`** | `871.7 s` | `1, 2, 3` |
 | **`10002`** | `10002` | `4` | `11,626` | `44,834,794,523` | `6,795,425,403` | `44,239,873` | **`0`** | `1865.1 s` | `4, 126, 127, 128` |
