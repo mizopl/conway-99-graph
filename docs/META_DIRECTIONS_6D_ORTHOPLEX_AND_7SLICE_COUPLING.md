@@ -155,7 +155,8 @@ All **69 formal theorems** in [`verify-it-yourself/ChiralNullspaceAndHandshaking
   1. On any $r$-row prefix cone $C_r^*$, row permutations $\pi \in S_r$ that preserve the target Gram tables $(G_+, \mathrm{KW}_0)$ and column permutations $\tau \in B_6$ that preserve the block-degree table $\Delta_0$ act independently (`Aut_dec`), multiplying the symmetry group order and eliminating symmetric duplicates at the root (`Theorems 10 & 11`).
   2. This decoupled stabilizer tower compresses all $3,580$ $(M_0, E_0)$ orbits into `173` algebraically refuted orbits, `100` `2+2+2` orbits (`6.45 s` CPU), `10` canonical 3-block bricks for `3+3` (`30.8 s` CPU), `32` canonical $4 \times 8$ sub-cones for `4+2`, and `504` 6-row bundles (`184` domino-paired `we*` bundles) for `Class 6`, with all covering tables verified directly in the Lean 4 kernel (`by decide`, `0 axioms` in `Theorem 22b`).
 - **Mathematical Statement & Lean 4 Proofs (`cone_fiber_coset_unsat_transfer`, `decoupled_row_col_cone_covariance`, `conway99_nonexistence_of_simpleGraph99_srg_14_1_2`, `conway99_kernel_decide_verified_covering_tables`):**
-  $$\mathrm{Aut}_{\text{dec}}(C_r^*) \curvearrowright \mathcal{V}(C_r^*) \implies \forall G : \mathrm{SimpleGraph}\ 99,\; \neg\,\mathrm{IsConway99Graph}\ G.$$
+  *(Conditional cascade soundness in `Theorem 20d`: once the remaining `Class 6` crystal hypothesis `h_unsat_6_cryst` is discharged, every `(0, 7, 0)` slice-inducing graph involution `g` is excluded, leaving only the rigid `|Aut(G)| = 1` stratum open)*
+  $$\big(\mathrm{Aut}_{\text{dec}}(C_r^*) \curvearrowright \mathcal{V}(C_r^*) \;\wedge\; \texttt{h\_unsat\_6\_cryst}\big) \implies \forall (G : \mathrm{SimpleGraph}\ 99)\; (g : \mathrm{Fin}\ 99 \to \mathrm{Fin}\ 99),\; \mathrm{IsConway99Graph}\ G \to \neg\,\mathrm{IsGraphInvolution}\ G\ g.$$
 
 ---
 
