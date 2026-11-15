@@ -11,6 +11,35 @@
 
 ---
 
+## In Plain Language
+
+In 1971, mathematician John H. Conway offered a \$1,000 prize for a deceptively simple puzzle: **can you connect 99 dots (`vertices`) so that every dot has exactly 14 neighbors, every connected pair shares 1 common neighbor (every edge sits in a unique triangle), and every unconnected pair shares 2 common neighbors (every non-edge sits in a unique diamond)?** Algebra shows that across the entire infinite universe of numbers, only five network sizes could ever obey this local rule: `9`, `99`, `243`, `6,273`, and `494,019`. Size `9` (a $3\times 3$ Rook grid) and size `243` (from the ternary Golay code) exist, whereas size `99` has resisted proof or construction for over half a century.
+
+- **Scope & Limitations First:** **Whether Conway's 99-graph exists globally remains open.** What this repository establishes unconditionally with zero-trust machine proofs is that **no Cayley (group-generated) 99-, 6,273-, or 494,019-graph exists over any finite group**, that every prime symmetry $p \ge 5$ (including $p = 7$ in `0.82 s`), `Frob(21)`, and `18 / 19` involution profiles are impossible (`54` Pure-RUP LRAT proofs verified in `~18 s`), and that across the remaining central involution `(0, 7, 0)` decomposition (`3,580` canonical $B_6$-orbits), **all `913 / 913` symmetric & dodecagonal-seed strata plus `289 / 2,670` asymmetric `Class 6` orbits (`1,199 / 3,580 = 33.49%` overall) are certified `UNSAT`**, leaving `2,381` asymmetric `Class 6` orbits open.
+- **Central File (`Start Here`):** [`verify-it-yourself/ChiralNullspaceAndHandshaking.lean`](verify-it-yourself/ChiralNullspaceAndHandshaking.lean) — `69` zero-axiom (`0 sorryAx`) Lean 4.35.0 theorems formalizing the 5-graph spectral classification, Cayley non-existence, 6D orthoplex $\beta_6$ decomposition, and Seed Dodecagon $C_{12}$ lattice (paired with the 18-second stdlib LRAT verifier `python3 verify-it-yourself/verify.py`).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/we_star_constellation_dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./assets/we_star_constellation_light.svg">
+    <img alt="Conway's 99-Graph constellation and central file ChiralNullspaceAndHandshaking.lean" src="./assets/we_star_constellation_light.svg" width="560">
+  </picture>
+  <br>
+  <sub><b>Knowledge Constellation &amp; Central File:</b> <code>verify-it-yourself/ChiralNullspaceAndHandshaking.lean</code> pinpointed inside the 4,078-node <code>we*</code> research galaxy (<a href="./assets/we_star_constellation_dark.svg">dark</a> · <a href="./assets/we_star_constellation_light.svg">light</a>).</sub>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/we_star_tree_teaser_dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./assets/we_star_tree_teaser_light.svg">
+    <img alt="Conway's 99-Graph reasoning-tree branch close-up" src="./assets/we_star_tree_teaser_light.svg" width="860">
+  </picture>
+  <br>
+  <sub><b>Epistemic Bet-Tree Branch (Excerpt):</b> close-up of our 86-node <code>Conway's 99-Graph</code> deductive bough — <code>68✓</code> verified theorems and solver reductions, <code>31✗</code> falsified symmetry/algebraic hypotheses pruned cleanly on the way, and <code>23↩</code> structural pivots (<a href="./assets/we_star_tree_teaser_dark.svg">dark</a> · <a href="./assets/we_star_tree_teaser_light.svg">light</a>). Only the branch silhouette is shown here as a teaser ahead of our next constitutional release.</sub>
+</p>
+
+---
+
 ## Meta-Research Notes & Open Directions (`Work in Progress`, `2026-10-29`): The Five Master Theorems (`Master Theorems I–V`), 6D Orthoplex $\beta_6$, Complete Cayley Classification of the 5-Graph Universe ($v \in \{99, 6273, 494019\}$ Non-Existence), and `Gen V.6g` (`4.73×` A100 Speedup, `Theorems 33–42`)
 
 > **Full Monograph (Plain-English & Mathematical Exposition of the 5 Master Theorems, Literature Novelty Audit & Short Proofs for All 5 Graphs):** [`docs/FIVE_MASTER_THEOREMS_AND_5GRAPH_CLASSIFICATION.md`](docs/FIVE_MASTER_THEOREMS_AND_5GRAPH_CLASSIFICATION.md)  
