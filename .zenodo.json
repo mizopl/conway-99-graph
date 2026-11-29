@@ -1,0 +1,33 @@
+{
+  "title": "Conway's 99-Graph Problem (srg(99,14,1,2)): Galois-Spectral & Pure-RUP LRAT Certificates (v1.0.0)",
+  "upload_type": "software",
+  "description": "Machine-verifiable refutation certificates for prescribed automorphism orders of Conway's 99-Graph Problem (strongly regular graph srg(99, 14, 1, 2)). Resolves the remaining prime-order p = 7 fixed-point profile [1, 7^14] via Galois-spectral trace analysis and 54 dual-encoded Pure-RUP LRAT (0 RAT) UNSAT proofs, together with 18/19 subcases of p = 2 and standalone offline verification scripts. Limitations first: covers only the stated prescribed-automorphism subcases and does not resolve the open asymmetric (|Aut| = 1) Conway 99-Graph existence problem.",
+  "creators": [
+    {
+      "name": "we* (@mizopl)",
+      "affiliation": "Independent (https://github.com/mizopl/we-star)"
+    }
+  ],
+  "license": "MIT",
+  "keywords": [
+    "Conway 99-graph",
+    "strongly regular graph",
+    "srg(99,14,1,2)",
+    "LRAT",
+    "SAT refutation",
+    "algebraic graph theory",
+    "reproducible mathematics"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/mizopl/we-star",
+      "relation": "isPartOf",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "https://github.com/mizopl/conway-99-graph/issues/1",
+      "relation": "isReviewedBy",
+      "resource_type": "other"
+    }
+  ]
+}
