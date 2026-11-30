@@ -163,7 +163,7 @@ This research was conducted under **[`we*star`](https://github.com/mizopl/we-sta
                                      |
                                      v
 +-------------------------------------------------------------------------+
-|  AUDITOR (Gemini Argon — Strategic Mathematical Architect & Verifier)   |
+|  AUDITOR (Gemini — Strategic Mathematical Architect & Verifier)   |
 |  - Derives algebraic-spectral bridge theorems (Galois trace, Flipped-   |
 |    Edge Triangle Bijection, B7 Bose-Mesner & Triality Reciprocity)      |
 |  - Audits check_run.py, SHA256SUMS, and K12/X12 scientific outreach     |
@@ -171,7 +171,7 @@ This research was conducted under **[`we*star`](https://github.com/mizopl/we-sta
                                      |  send_message (Blueprint Dispatch)
                                      v
 +-------------------------------------------------------------------------+
-|  PROOFER-II (Gemini Argon — Autonomous Theorem-Proving Engine)          |
+|  PROOFER-II (Gemini — Autonomous Theorem-Proving Engine)          |
 |  - Pre-registers atomic falsifiable micro-bets (micro_bet.py)           |
 |  - Encodes Dual SAT (Sinz + Totalizer), runs kissat (0 RAT) + drat-trim |
 |  - Verifies Pure-RUP LRAT in pure Python stdlib (verify.py)             |
@@ -398,4 +398,4 @@ Throughout this campaign, every major speedup and new theorem emerged from a spe
 
 ---
 
-*PS. `we*` = `@mizopl` + agentic systems (powered by Gemini Argon) `we*` create.*
+*PS. `we*` = `@mizopl` + agentic systems (powered by Gemini) `we*` create.*
