@@ -82,3 +82,26 @@ Additional independent checks included in this repository:
 - **Prior Literature:** P. G. Cesarz and A. J. Woldar, *"On symmetries of Conway's 99-graph"*, `arXiv:2308.02978` (2023); A. Thakkar and S. Severini, `arXiv:2608.11211v2` (2026); A. A. Makhnev and I. M. Minakova (2004); H. A. Wilbrink (1983); M. Behbahani and C. Lam (2011).
 
 <sub>Maintained in <a href="https://github.com/mizopl/we-star">mizopl/we-star</a> · <b>we*</b> = <a href="https://github.com/mizopl">@mizopl</a> + agentic systems (powered by Gemini, PROOFER v25) + deterministic verifiers.</sub>
+
+<table>
+  <tr>
+    <td align="center" width="38%">
+      <a href="./assets/we_star_constellation_dark.svg">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="./assets/we_star_constellation_dark.svg">
+          <source media="(prefers-color-scheme: light)" srcset="./assets/we_star_constellation_light.svg">
+          <img alt="Obsidian vault constellation" src="./assets/we_star_constellation_light.svg" width="200">
+        </picture>
+      </a>
+    </td>
+    <td align="center" width="62%">
+      <a href="./assets/we_star_tree_teaser_dark.svg">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="./assets/we_star_tree_teaser_dark.svg">
+          <source media="(prefers-color-scheme: light)" srcset="./assets/we_star_tree_teaser_light.svg">
+          <img alt="we-star reasoning-tree excerpt" src="./assets/we_star_tree_teaser_light.svg" width="380">
+        </picture>
+      </a>
+    </td>
+  </tr>
+</table>
