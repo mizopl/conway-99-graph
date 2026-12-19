@@ -1,11 +1,15 @@
 cff-version: 1.2.0
-message: "If you reference these Conway 99-Graph refutation certificates, please cite this archive."
+message: "If you reference these Conway 99-Graph refutation certificates, you can use the metadata below."
 type: software
 title: "Conway's 99-Graph Problem (srg(99,14,1,2)): Galois-Spectral & Pure-RUP LRAT Certificates"
 version: "1.0.0"
 date-released: "2026-11-29"
+doi: "10.5281/zenodo.24651257"
 authors:
-  - name: "we* (@mizopl)"
-    website: "https://github.com/mizopl/we-star"
+  - family-names: "mizopl"
+    alias: "we*"
+    orcid: "https://orcid.org/0009-0006-0288-4294"
+    affiliation: "Independent Researcher"
 repository-code: "https://github.com/mizopl/conway-99-graph"
+url: "https://github.com/mizopl/conway-99-graph"
 license: MIT
